@@ -363,7 +363,6 @@ struct PixelLockWidgetView: View {
     }
 }
 
-@main
 struct PixelLockWidget: Widget {
     let kind = "PixelLockWidget"
 
