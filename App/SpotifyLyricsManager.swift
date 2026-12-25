@@ -15,11 +15,14 @@ final class SpotifyLyricsManager: ObservableObject {
     static let shared = SpotifyLyricsManager()
 
     let redirectURI = "riolock://spotify-callback"
-    private let scopes = "user-read-currently-playing user-read-playback-state"
+    private let scopes = "user-read-currently-playing user-read-playback-state user-read-email user-read-private"
 
     @Published var clientID: String {
         didSet {
-            UserDefaults.standard.set(clientID.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "rio_spotify_client_id")
+            let cleaned = clientID
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "\"", with: "")
+            UserDefaults.standard.set(cleaned, forKey: "rio_spotify_client_id")
         }
     }
     @Published var isAuthorized: Bool = false
@@ -32,6 +35,11 @@ final class SpotifyLyricsManager: ObservableObject {
             }
         }
     }
+
+    // Thông tin tài khoản Spotify thực tế đang đăng nhập
+    @Published var accountName: String = "Chưa kiểm tra"
+    @Published var accountEmail: String = "—"
+    @Published var accountProduct: String = "—"
 
     @Published var trackTitle: String = "Chưa phát nhạc"
     @Published var artistName: String = "Mở Spotify và bấm Play 1 bài hát"
@@ -74,17 +82,33 @@ final class SpotifyLyricsManager: ObservableObject {
     private init() {
         clientID = UserDefaults.standard.string(forKey: "rio_spotify_client_id") ?? ""
         keepAliveInBackground = UserDefaults.standard.object(forKey: "rio_spotify_bg_keepalive") as? Bool ?? true
+        accountName = UserDefaults.standard.string(forKey: "rio_spotify_acc_name") ?? "Chưa kiểm tra"
+        accountEmail = UserDefaults.standard.string(forKey: "rio_spotify_acc_email") ?? "—"
+        accountProduct = UserDefaults.standard.string(forKey: "rio_spotify_acc_prod") ?? "—"
         isAuthorized = (accessToken != nil && !(accessToken ?? "").isEmpty)
-        log("Khởi tạo Spotify Engine • Auth: \(isAuthorized ? "Đã ủy quyền" : "Chưa")")
+        log("Spotify Engine v5.1 • Auth: \(isAuthorized ? "Đã có token" : "Chưa đăng nhập")")
     }
 
     func log(_ message: String) {
         let time = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         debugLogs.insert("[\(time)] \(message)", at: 0)
-        if debugLogs.count > 25 {
+        if debugLogs.count > 35 {
             debugLogs.removeLast()
         }
         statusText = message
+    }
+
+    func copyLogsToClipboard() {
+        let header = "RIO OS Spotify Log | ClientID len: \(cleanedClientID.count) | Acc: \(accountEmail) (\(accountProduct))\n"
+        UIPasteboard.general.string = header + debugLogs.joined(separator: "\n")
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        log("Đã sao chép toàn bộ log vào bộ nhớ tạm.")
+    }
+
+    private var cleanedClientID: String {
+        clientID
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\"", with: "")
     }
 
     func openSpotifyApp() {
@@ -96,7 +120,7 @@ final class SpotifyLyricsManager: ObservableObject {
         }
     }
 
-    // MARK: - Ủy quyền mở thẳng Safari / Spotify bên ngoài app
+    // MARK: - Ủy quyền qua Safari bên ngoài (ép chọn/kiểm tra đúng tài khoản)
 
     func toggleLyricsMode(enabled: Bool) {
         if enabled {
@@ -111,12 +135,18 @@ final class SpotifyLyricsManager: ObservableObject {
     }
 
     func authorizeExternally() {
-        let trimmedID = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedID.isEmpty else {
-            log("Thiếu Spotify Client ID! Hãy dán Client ID trước.")
+        let cid = cleanedClientID
+        guard cid.count >= 20 else {
+            log("Client ID chưa hợp lệ (trống hoặc quá ngắn). Hãy dán đúng 32 ký tự từ Spotify Dashboard.")
             isSyncing = false
             return
         }
+
+        // Xóa token cũ trước khi cấp mới để tránh giữ quyền cũ
+        accessToken = nil
+        refreshToken = nil
+        tokenExpiry = .distantPast
+        isAuthorized = false
 
         let verifier = Self.generateCodeVerifier()
         pendingVerifier = verifier
@@ -124,7 +154,7 @@ final class SpotifyLyricsManager: ObservableObject {
 
         var components = URLComponents(string: "https://accounts.spotify.com/authorize")!
         components.queryItems = [
-            URLQueryItem(name: "client_id", value: trimmedID),
+            URLQueryItem(name: "client_id", value: cid),
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "redirect_uri", value: redirectURI),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
@@ -134,16 +164,16 @@ final class SpotifyLyricsManager: ObservableObject {
         ]
 
         guard let authURL = components.url else { return }
-        log("Đang mở Safari/Spotify để ủy quyền... Hãy bấm Đồng ý rồi quay lại RIO Lock.")
+        log("Mở Safari ủy quyền (show_dialog=true). Kiểm tra đúng tên nick Spotify rồi bấm Đồng ý.")
         UIApplication.shared.open(authURL)
     }
 
     func handleCallbackURL(_ url: URL) {
         guard url.scheme?.lowercased() == "riolock" else { return }
-        log("Nhận callback từ Spotify: \(url.host ?? "ok")")
+        log("Nhận callback từ Safari: \(url.host ?? "spotify-callback")")
 
         guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
-            log("Callback không chứa tham số hợp lệ.")
+            log("Callback rỗng, không có tham số.")
             return
         }
 
@@ -154,18 +184,17 @@ final class SpotifyLyricsManager: ObservableObject {
         }
 
         guard let code = items.first(where: { $0.name == "code" })?.value else {
-            log("Không tìm thấy mã code trong callback.")
+            log("Không tìm thấy authorization code trong callback.")
             return
         }
 
         guard let verifier = pendingVerifier, !verifier.isEmpty else {
-            log("Mất mã PKCE verifier, hãy bấm Ủy quyền lại 1 lần.")
+            log("Thiếu PKCE verifier (do app bị đóng). Hãy bấm Ủy quyền lại 1 lần.")
             return
         }
 
-        let trimmedID = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
-            await exchangeCodeForToken(code: code, verifier: verifier, clientID: trimmedID)
+            await exchangeCodeForToken(code: code, verifier: verifier, clientID: cleanedClientID)
         }
     }
 
@@ -177,7 +206,69 @@ final class SpotifyLyricsManager: ObservableObject {
         tokenExpiry = .distantPast
         isAuthorized = false
         currentTrackID = ""
-        log("Đã ngắt kết nối tài khoản Spotify.")
+        accountName = "Chưa kiểm tra"
+        accountEmail = "—"
+        accountProduct = "—"
+        UserDefaults.standard.removeObject(forKey: "rio_spotify_acc_name")
+        UserDefaults.standard.removeObject(forKey: "rio_spotify_acc_email")
+        UserDefaults.standard.removeObject(forKey: "rio_spotify_acc_prod")
+        log("Đã xóa sạch phiên & token Spotify cũ.")
+    }
+
+    // MARK: - Chẩn đoán 3 bước chi tiết
+
+    func runFullDiagnostic() async {
+        log("━━ BẮT ĐẦU CHẨN ĐOÁN 3 BƯỚC ━━")
+        guard let token = await ensureValidToken(), !token.isEmpty else {
+            log("[1/3] ❌ Chưa có Token. Hãy bấm 'Ủy quyền qua Safari'.")
+            return
+        }
+        log("[1/3] ✓ Token sẵn sàng (hết hạn sau \(max(Int(tokenExpiry.timeIntervalSinceNow / 60), 0)) phút).")
+
+        let profileOK = await fetchUserProfile(token: token)
+        if !profileOK {
+            return
+        }
+
+        await fetchCurrentlyPlaying(verbose: true)
+    }
+
+    @discardableResult
+    func fetchUserProfile(token: String) async -> Bool {
+        var req = URLRequest(url: URL(string: "https://api.spotify.com/v1/me")!)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+
+            if code == 200,
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                let name = json["display_name"] as? String ?? "Spotify User"
+                let email = json["email"] as? String ?? "Không hiện email"
+                let prod = json["product"] as? String ?? "free"
+
+                accountName = name
+                accountEmail = email
+                accountProduct = prod.uppercased()
+                UserDefaults.standard.set(name, forKey: "rio_spotify_acc_name")
+                UserDefaults.standard.set(email, forKey: "rio_spotify_acc_email")
+                UserDefaults.standard.set(prod.uppercased(), forKey: "rio_spotify_acc_prod")
+
+                log("[2/3] ✓ Tài khoản: \(name) | Email: \(email) (\(prod.uppercased()))")
+                return true
+            } else {
+                let detail = Self.extractErrorDetail(from: data)
+                log("[2/3] ❌ /v1/me HTTP \(code): \(detail)")
+                if code == 403 {
+                    log("👉 Kiểm tra lại: 1) Đúng tài khoản đang đăng nhập Safari chưa? 2) Đã tích 'Web API' và bấm Save trên Dashboard chưa?")
+                }
+                return false
+            }
+        } catch {
+            log("[2/3] ❌ Lỗi mạng /v1/me: \(error.localizedDescription)")
+            return false
+        }
     }
 
     // MARK: - Vòng lặp đồng bộ
@@ -189,7 +280,7 @@ final class SpotifyLyricsManager: ObservableObject {
             return
         }
         isSyncing = true
-        log("Đang đồng bộ Spotify Lyric lên Dynamic Island...")
+        log("Bật vòng lặp đồng bộ Spotify Lyric...")
         SilentBackgroundKeeper.shared.setActive(keepAliveInBackground)
 
         pollTask?.cancel()
@@ -198,8 +289,8 @@ final class SpotifyLyricsManager: ObservableObject {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { break }
-                await self.fetchCurrentlyPlaying()
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                await self.fetchCurrentlyPlaying(verbose: false)
+                try? await Task.sleep(nanoseconds: 2_800_000_000)
             }
         }
 
@@ -207,7 +298,7 @@ final class SpotifyLyricsManager: ObservableObject {
             while !Task.isCancelled {
                 guard let self else { break }
                 await self.updateCurrentLyricAndPush()
-                try? await Task.sleep(nanoseconds: 850_000_000)
+                try? await Task.sleep(nanoseconds: 800_000_000)
             }
         }
     }
@@ -221,17 +312,16 @@ final class SpotifyLyricsManager: ObservableObject {
         tickTask = nil
         demoTask = nil
         SilentBackgroundKeeper.shared.setActive(false)
-        log("Đã tạm dừng chạy lyric Spotify.")
+        log("Đã dừng đồng bộ Spotify Lyric.")
     }
 
-    /// Chạy thử 1 đoạn lyric mẫu ngay lập tức lên Dynamic Island để kiểm tra hiển thị
     func startDemoLyric() {
         stopSyncing()
         let demoLines = [
-            ("RIO OS Live Lyric", "♪ Hệ thống Lyric Dynamic Island hoạt động"),
+            ("RIO OS Live Lyric", "♪ Dynamic Island Lyric đang hoạt động"),
             ("RIO OS Live Lyric", "♪ Đồng bộ mượt mà theo từng câu hát"),
             ("RIO OS Live Lyric", "♪ Created by RIO • @Rioysl"),
-            ("RIO OS Live Lyric", "♪ Giờ chỉ cần phát nhạc trên Spotify!")
+            ("RIO OS Live Lyric", "♪ Bật nhạc Spotify để chạy lời thật!")
         ]
         log("Đang chạy Demo Lyric lên Dynamic Island...")
 
@@ -249,12 +339,12 @@ final class SpotifyLyricsManager: ObservableObject {
                     trackStart: now,
                     trackEnd: now.addingTimeInterval(20)
                 )
-                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                try? await Task.sleep(nanoseconds: 2_400_000_000)
             }
         }
     }
 
-    // MARK: - Spotify OAuth Token
+    // MARK: - OAuth Token Exchange & Refresh
 
     private func exchangeCodeForToken(code: String, verifier: String, clientID: String) async {
         var req = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
@@ -271,7 +361,7 @@ final class SpotifyLyricsManager: ObservableObject {
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let codeHTTP = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            if let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let token = json["access_token"] as? String {
                 accessToken = token
                 if let refresh = json["refresh_token"] as? String {
@@ -281,11 +371,16 @@ final class SpotifyLyricsManager: ObservableObject {
                 tokenExpiry = Date().addingTimeInterval(expiresIn - 60)
                 pendingVerifier = nil
                 isAuthorized = true
-                log("HTTP \(codeHTTP): Ủy quyền Spotify thành công!")
-                startSyncing()
+                log("HTTP \(codeHTTP): Nhận Access Token thành công!")
+
+                // Tự kiểm tra ngay tài khoản thực tế + bài đang phát
+                let ok = await fetchUserProfile(token: token)
+                if ok {
+                    startSyncing()
+                }
             } else {
-                let raw = String(data: data, encoding: .utf8) ?? ""
-                log("HTTP \(codeHTTP) lỗi đổi token: \(raw)")
+                let detail = Self.extractErrorDetail(from: data)
+                log("HTTP \(codeHTTP) lỗi đổi token: \(detail)")
                 isSyncing = false
             }
         } catch {
@@ -295,10 +390,10 @@ final class SpotifyLyricsManager: ObservableObject {
     }
 
     private func ensureValidToken() async -> String? {
-        if let token = accessToken, Date() < tokenExpiry {
+        if let token = accessToken, !token.isEmpty, Date() < tokenExpiry {
             return token
         }
-        guard let refresh = refreshToken, !clientID.isEmpty else {
+        guard let refresh = refreshToken, !refresh.isEmpty, !cleanedClientID.isEmpty else {
             return accessToken
         }
 
@@ -306,14 +401,16 @@ final class SpotifyLyricsManager: ObservableObject {
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         req.httpBody = Self.formEncode([
-            "client_id": clientID.trimmingCharacters(in: .whitespacesAndNewlines),
+            "client_id": cleanedClientID,
             "grant_type": "refresh_token",
             "refresh_token": refresh
         ])
 
         do {
-            let (data, _) = try await URLSession.shared.data(for: req)
-            if let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            let codeHTTP = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if codeHTTP == 200,
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let token = json["access_token"] as? String {
                 accessToken = token
                 if let newRefresh = json["refresh_token"] as? String {
@@ -322,87 +419,143 @@ final class SpotifyLyricsManager: ObservableObject {
                 let expiresIn = json["expires_in"] as? Double ?? 3600
                 tokenExpiry = Date().addingTimeInterval(expiresIn - 60)
                 return token
+            } else {
+                log("Refresh token thất bại HTTP \(codeHTTP): \(Self.extractErrorDetail(from: data))")
             }
         } catch {}
         return accessToken
     }
 
-    // MARK: - Fetch Track & Synced Lyrics
+    // MARK: - Fetch Track (có fallback /v1/me/player) & Synced Lyrics
 
-    func fetchCurrentlyPlaying() async {
-        guard let token = await ensureValidToken() else {
-            log("Chưa có Access Token hợp lệ.")
+    func fetchCurrentlyPlaying(verbose: Bool = false) async {
+        guard let token = await ensureValidToken(), !token.isEmpty else {
+            if verbose { log("Chưa có Access Token hợp lệ.") }
             return
         }
 
-        var req = URLRequest(url: URL(string: "https://api.spotify.com/v1/me/player/currently-playing?additional_types=track")!)
+        let primaryURL = URL(string: "https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode")!
+        let fallbackURL = URL(string: "https://api.spotify.com/v1/me/player?additional_types=track,episode")!
+
+        let primaryResult = await requestPlayback(url: primaryURL, token: token)
+
+        switch primaryResult {
+        case .success(let json):
+            await applyPlaybackJSON(json, verbose: verbose)
+
+        case .noContent:
+            // Thử dự phòng /v1/me/player
+            let fallbackResult = await requestPlayback(url: fallbackURL, token: token)
+            switch fallbackResult {
+            case .success(let json):
+                await applyPlaybackJSON(json, verbose: verbose)
+            case .noContent:
+                isPlaying = false
+                if verbose || currentTrackID.isEmpty {
+                    log("[3/3] HTTP 204: Spotify đang không phát nhạc (hãy mở Spotify bấm Play & tắt Private Session).")
+                }
+            case .error(let code, let detail):
+                handlePlaybackError(code: code, detail: detail)
+            }
+
+        case .error(let code, let detail):
+            handlePlaybackError(code: code, detail: detail)
+        }
+    }
+
+    private enum PlaybackFetchResult {
+        case success([String: Any])
+        case noContent
+        case error(Int, String)
+    }
+
+    private func requestPlayback(url: URL, token: String) async -> PlaybackFetchResult {
+        var req = URLRequest(url: url)
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
-            guard let http = response as? HTTPURLResponse else { return }
-
-            switch http.statusCode {
-            case 204:
-                isPlaying = false
-                if currentTrackID.isEmpty {
-                    log("HTTP 204: Spotify chưa phát nhạc (mở Spotify bấm Play & tắt Private Session).")
-                }
-                return
-            case 401:
-                tokenExpiry = .distantPast
-                log("HTTP 401: Token hết hạn, đang tự làm mới...")
-                return
-            case 403:
-                log("HTTP 403: Vào Spotify Dashboard → Settings → User Management → thêm email Spotify của bạn.")
-                return
-            case 200:
-                break
-            default:
-                let body = String(data: data, encoding: .utf8) ?? ""
-                log("HTTP \(http.statusCode): \(body.prefix(120))")
-                return
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 204 || data.isEmpty {
+                return .noContent
             }
-
-            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let item = json["item"] as? [String: Any] else {
-                return
+            if code == 200,
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                return .success(json)
             }
-
-            let trackID = item["id"] as? String ?? ""
-            let name = item["name"] as? String ?? "Đang phát"
-            let durationMs = item["duration_ms"] as? Double ?? 180_000
-            let progressMs = json["progress_ms"] as? Double ?? 0
-            let playing = json["is_playing"] as? Bool ?? false
-
-            let artists = (item["artists"] as? [[String: Any]])?.compactMap { $0["name"] as? String } ?? []
-            let artistString = artists.joined(separator: ", ")
-
-            trackTitle = name
-            artistName = artistString
-            isPlaying = playing
-            baseProgress = progressMs / 1000.0
-            baseDuration = max(durationMs / 1000.0, 1.0)
-            lastFetchDate = Date()
-
-            if trackID != currentTrackID && !trackID.isEmpty {
-                currentTrackID = trackID
-                syncedLines = []
-                currentLyric = "♪ \(name)"
-                nextLyric = artistString
-                log("HTTP 200: Đang phát \"\(name)\" — \(artistString)")
-
-                if let album = item["album"] as? [String: Any],
-                   let images = album["images"] as? [[String: Any]],
-                   let urlStr = (images.dropFirst().first ?? images.first)?["url"] as? String,
-                   let imgURL = URL(string: urlStr) {
-                    Task { await self.downloadCover(from: imgURL) }
-                }
-
-                await fetchSyncedLyrics(artist: artists.first ?? artistString, track: name, duration: baseDuration)
-            }
+            return .error(code, Self.extractErrorDetail(from: data))
         } catch {
-            log("Lỗi kết nối Spotify API: \(error.localizedDescription)")
+            return .error(-1, error.localizedDescription)
+        }
+    }
+
+    private func handlePlaybackError(code: Int, detail: String) {
+        if code == 401 {
+            tokenExpiry = .distantPast
+            log("HTTP 401 (Hết hạn token): \(detail)")
+        } else if code == 403 {
+            log("HTTP 403 (Spotify từ chối): \(detail)")
+            if accountEmail == "—" {
+                log("👉 Bấm 'Chẩn đoán 3 bước' để xem đúng email đang đăng nhập trên Safari.")
+            } else {
+                log("👉 Nick đang đăng nhập là: \(accountEmail) (\(accountProduct)). Kiểm tra đúng email này trong User Management & đã tích Web API.")
+            }
+        } else {
+            log("HTTP \(code): \(detail)")
+        }
+    }
+
+    private func applyPlaybackJSON(_ json: [String: Any], verbose: Bool) async {
+        let playingType = json["currently_playing_type"] as? String ?? "track"
+        guard let item = json["item"] as? [String: Any] else {
+            if verbose {
+                log("[3/3] Spotify đang phát loại '\(playingType)' (quảng cáo/file nội bộ) nên chưa có thông tin bài hát.")
+            }
+            return
+        }
+
+        let trackID = item["id"] as? String ?? (item["uri"] as? String ?? "")
+        let name = item["name"] as? String ?? "Đang phát"
+        let durationMs = item["duration_ms"] as? Double ?? 180_000
+        let progressMs = json["progress_ms"] as? Double ?? 0
+        let playing = json["is_playing"] as? Bool ?? false
+
+        let artists = (item["artists"] as? [[String: Any]])?.compactMap { $0["name"] as? String } ?? []
+        let showName = (item["show"] as? [String: Any])?["name"] as? String
+        let artistString = !artists.isEmpty ? artists.joined(separator: ", ") : (showName ?? "Spotify")
+
+        trackTitle = name
+        artistName = artistString
+        isPlaying = playing
+        baseProgress = progressMs / 1000.0
+        baseDuration = max(durationMs / 1000.0, 1.0)
+        lastFetchDate = Date()
+
+        let isNewTrack = (trackID != currentTrackID && !trackID.isEmpty)
+        if isNewTrack {
+            currentTrackID = trackID
+            syncedLines = []
+            currentLyric = "♪ \(name)"
+            nextLyric = artistString
+            log("[3/3] ✓ Đang phát: \"\(name)\" — \(artistString)")
+
+            if let album = item["album"] as? [String: Any],
+               let images = album["images"] as? [[String: Any]],
+               let urlStr = (images.dropFirst().first ?? images.first)?["url"] as? String,
+               let imgURL = URL(string: urlStr) {
+                Task { await self.downloadCover(from: imgURL) }
+            }
+
+            // Đẩy ngay lên Dynamic Island trước khi chờ tải xong lyric
+            let now = Date()
+            let start = now.addingTimeInterval(-max(baseProgress, 0))
+            await pushLiveActivity(trackStart: start, trackEnd: start.addingTimeInterval(baseDuration))
+
+            await fetchSyncedLyrics(artist: artists.first ?? artistString, track: name, duration: baseDuration)
+            await updateCurrentLyricAndPush(force: true)
+        } else if verbose {
+            log("[3/3] ✓ Đang đồng bộ: \"\(name)\" (\(playing ? "Đang phát" : "Tạm dừng")) • \(syncedLines.count) câu lyric.")
+            await updateCurrentLyricAndPush(force: true)
         }
     }
 
@@ -413,6 +566,7 @@ final class SpotifyLyricsManager: ObservableObject {
                 coverImage = img
                 SharedStore.saveSpotifyCover(img)
                 lastPushedTrackID = ""
+                await updateCurrentLyricAndPush(force: true)
             }
         } catch {}
     }
@@ -427,7 +581,7 @@ final class SpotifyLyricsManager: ObservableObject {
 
         if let url = components.url, let parsed = await requestLrcLib(url: url), !parsed.isEmpty {
             syncedLines = parsed
-            log("LRCLIB: Đã tải \(parsed.count) câu lyric đồng bộ.")
+            log("LRCLIB: Tải thành công \(parsed.count) câu lyric đồng bộ.")
             return
         }
 
@@ -437,7 +591,7 @@ final class SpotifyLyricsManager: ObservableObject {
 
         do {
             let (data, _) = try await URLSession.shared.data(from: searchURL)
-            if let list = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            if let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
                 for entry in list {
                     if let lrc = entry["syncedLyrics"] as? String, !lrc.isEmpty {
                         syncedLines = Self.parseLRC(lrc)
@@ -448,7 +602,7 @@ final class SpotifyLyricsManager: ObservableObject {
                     }
                 }
             }
-            log("LRCLIB: Bài này chưa có lyric đồng bộ, hiển thị tên bài hát.")
+            log("LRCLIB: Chưa có lời đồng bộ cho bài này — hiển thị tên bài hát.")
         } catch {}
     }
 
@@ -456,7 +610,7 @@ final class SpotifyLyricsManager: ObservableObject {
         do {
             let (data, resp) = try await URLSession.shared.data(from: url)
             guard (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let synced = json["syncedLyrics"] as? String, !synced.isEmpty else {
                 return nil
             }
@@ -466,8 +620,8 @@ final class SpotifyLyricsManager: ObservableObject {
         }
     }
 
-    private func updateCurrentLyricAndPush() async {
-        guard isSyncing, !currentTrackID.isEmpty else { return }
+    private func updateCurrentLyricAndPush(force: Bool = false) async {
+        guard (isSyncing || force), !currentTrackID.isEmpty else { return }
 
         let elapsed = isPlaying ? baseProgress + Date().timeIntervalSince(lastFetchDate) : baseProgress
 
@@ -487,7 +641,7 @@ final class SpotifyLyricsManager: ObservableObject {
             nextLyric = artistName
         }
 
-        let needsPush = (currentLyric != lastPushedLyric) || (currentTrackID != lastPushedTrackID)
+        let needsPush = force || (currentLyric != lastPushedLyric) || (currentTrackID != lastPushedTrackID)
         guard needsPush else { return }
 
         lastPushedLyric = currentLyric
@@ -560,6 +714,22 @@ final class SpotifyLyricsManager: ObservableObject {
     }
 
     // MARK: - Helpers
+
+    private static func extractErrorDetail(from data: Data) -> String {
+        if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let errObj = json["error"] as? [String: Any], let msg = errObj["message"] as? String {
+                return msg
+            }
+            if let desc = json["error_description"] as? String {
+                return desc
+            }
+            if let errStr = json["error"] as? String {
+                return errStr
+            }
+        }
+        let raw = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return raw.isEmpty ? "Phản hồi rỗng từ Spotify" : String(raw.prefix(180))
+    }
 
     private static func parseLRC(_ text: String) -> [LyricLine] {
         var result: [LyricLine] = []
