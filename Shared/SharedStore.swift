@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UIKit
+import AppIntents
 
 enum ArtSource: String, CaseIterable, Identifiable, Codable {
     case preset = "Mẫu sẵn"
@@ -10,15 +11,90 @@ enum ArtSource: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
-enum WidgetLayoutMode: String, CaseIterable, Identifiable, Codable {
+enum WidgetLayoutMode: String, CaseIterable, Identifiable, Codable, AppEnum {
     case fullArt = "Tranh to"
     case hud = "Bảng HUD"
     case quote = "Tranh + Chữ"
 
     var id: String { rawValue }
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Bố cục tiện ích" }
+    static var caseDisplayRepresentations: [WidgetLayoutMode: DisplayRepresentation] {
+        [
+            .fullArt: "Tranh to",
+            .hud: "Bảng HUD",
+            .quote: "Tranh + Chữ"
+        ]
+    }
 }
 
-enum PixelPreset: String, CaseIterable, Identifiable, Codable {
+enum HomeTheme: String, CaseIterable, Identifiable, Codable, AppEnum {
+    case gameboy = "GameBoy"
+    case cyber = "Cyber Neon"
+    case sakura = "Sakura"
+    case dark = "Tối giản Đen"
+    case paper = "Giấy Sáng"
+
+    var id: String { rawValue }
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Màu Màn hình chính" }
+    static var caseDisplayRepresentations: [HomeTheme: DisplayRepresentation] {
+        [
+            .gameboy: "GameBoy Retro",
+            .cyber: "Cyber Neon",
+            .sakura: "Sakura Pastel",
+            .dark: "Tối giản Đen",
+            .paper: "Giấy Sáng"
+        ]
+    }
+
+    var backgroundColors: [Color] {
+        switch self {
+        case .gameboy:
+            return [Color(red: 0.61, green: 0.74, blue: 0.06), Color(red: 0.55, green: 0.67, blue: 0.06)]
+        case .cyber:
+            return [Color(red: 0.05, green: 0.07, blue: 0.14), Color(red: 0.11, green: 0.06, blue: 0.22)]
+        case .sakura:
+            return [Color(red: 1.0, green: 0.90, blue: 0.94), Color(red: 0.98, green: 0.82, blue: 0.89)]
+        case .dark:
+            return [Color(red: 0.09, green: 0.09, blue: 0.11), Color(red: 0.04, green: 0.04, blue: 0.05)]
+        case .paper:
+            return [Color(red: 0.97, green: 0.95, blue: 0.90), Color(red: 0.93, green: 0.90, blue: 0.84)]
+        }
+    }
+
+    var foregroundColor: Color {
+        switch self {
+        case .gameboy: return Color(red: 0.06, green: 0.22, blue: 0.06)
+        case .cyber: return Color(red: 0.16, green: 0.96, blue: 0.92)
+        case .sakura: return Color(red: 0.56, green: 0.14, blue: 0.30)
+        case .dark: return .white
+        case .paper: return Color(red: 0.14, green: 0.13, blue: 0.12)
+        }
+    }
+
+    var secondaryColor: Color {
+        switch self {
+        case .gameboy: return Color(red: 0.19, green: 0.38, blue: 0.19)
+        case .cyber: return Color(red: 0.96, green: 0.38, blue: 0.84)
+        case .sakura: return Color(red: 0.75, green: 0.28, blue: 0.45)
+        case .dark: return Color.white.opacity(0.72)
+        case .paper: return Color(red: 0.42, green: 0.39, blue: 0.35)
+        }
+    }
+
+    var cardTint: Color {
+        switch self {
+        case .gameboy: return Color(red: 0.06, green: 0.22, blue: 0.06).opacity(0.12)
+        case .cyber: return Color.white.opacity(0.08)
+        case .sakura: return Color.white.opacity(0.45)
+        case .dark: return Color.white.opacity(0.10)
+        case .paper: return Color.black.opacity(0.06)
+        }
+    }
+}
+
+enum PixelPreset: String, CaseIterable, Identifiable, Codable, AppEnum {
     case cat = "Mèo"
     case dino = "Khủng long"
     case ufo = "Đĩa bay"
@@ -27,8 +103,26 @@ enum PixelPreset: String, CaseIterable, Identifiable, Codable {
     case sparkle = "Sao Y2K"
     case coffee = "Cà phê"
     case skull = "Đầu lâu"
+    case butterfly = "Bướm"
+    case music = "Nốt nhạc"
 
     var id: String { rawValue }
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Mẫu Pixel Art" }
+    static var caseDisplayRepresentations: [PixelPreset: DisplayRepresentation] {
+        [
+            .cat: "Mèo",
+            .dino: "Khủng long",
+            .ufo: "Đĩa bay",
+            .ghost: "Bóng ma",
+            .heart: "Trái tim",
+            .sparkle: "Sao Y2K",
+            .coffee: "Cà phê",
+            .skull: "Đầu lâu",
+            .butterfly: "Bướm",
+            .music: "Nốt nhạc"
+        ]
+    }
 
     var grid: [String] {
         switch self {
@@ -152,6 +246,36 @@ enum PixelPreset: String, CaseIterable, Identifiable, Codable {
                 "...#.##.#...",
                 "............"
             ]
+        case .butterfly:
+            return [
+                "............",
+                ".###....###.",
+                "#####..#####",
+                "#####..#####",
+                ".####..####.",
+                "..########..",
+                "...######...",
+                "..########..",
+                ".####..####.",
+                ".###....###.",
+                "..##....##..",
+                "............"
+            ]
+        case .music:
+            return [
+                "....########",
+                "....########",
+                "....##....##",
+                "....##....##",
+                "....##....##",
+                "....##....##",
+                "..####..####",
+                ".#####.#####",
+                ".#####.#####",
+                "..###...###.",
+                "............",
+                "............"
+            ]
         }
     }
 }
@@ -188,6 +312,7 @@ struct WidgetConfig: Codable {
     var preset: PixelPreset = .cat
     var customGrid: [String] = PixelPreset.cat.grid
     var layoutMode: WidgetLayoutMode = .hud
+    var homeTheme: HomeTheme = .gameboy
     var titleText: String = "PIXEL LOCK"
     var subtitleText: String = ""
     var autoTimeMood: Bool = true
@@ -198,55 +323,165 @@ struct WidgetConfig: Codable {
     var isPixelSharp: Bool = true
     var isMonochrome: Bool = true
     var scale: Double = 1.0
+    var updatedAt: Date = Date()
 }
 
 enum SharedStore {
-    private static let configKey = "pixellock_pro_config_v2"
+    private static let configKey = "pixellock_pro_config_v25"
+    private static let configFileName = "pixellock_config_v25.json"
+    private static let imageFileName = "custom_sticker_v25.png"
 
-    static var appGroupID: String {
-        let bundleID = Bundle.main.bundleIdentifier ?? "com.pixellock.pro"
-        let baseID = bundleID.hasSuffix(".widget")
-            ? String(bundleID.dropLast(".widget".count))
-            : bundleID
-        return "group.\(baseID)"
+    static var resolvedAppGroupID: String? {
+        for candidate in candidateAppGroupIDs() {
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: candidate) != nil {
+                return candidate
+            }
+        }
+        return nil
     }
 
-    private static var defaults: UserDefaults {
-        UserDefaults(suiteName: appGroupID) ?? .standard
+    static var sharedContainerURL: URL? {
+        guard let groupID = resolvedAppGroupID else { return nil }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
     }
 
-    private static var imageURL: URL? {
-        FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?
-            .appendingPathComponent("custom_sticker_v2.png")
+    private static var localDocumentsURL: URL? {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    }
+
+    private static func candidateAppGroupIDs() -> [String] {
+        var candidates: [String] = []
+
+        func appendUnique(_ id: String) {
+            let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !trimmed.contains("*"), !candidates.contains(trimmed) else { return }
+            candidates.append(trimmed)
+        }
+
+        // 1. Đọc trực tiếp App Group từ embedded.mobileprovision của app hoặc extension
+        for group in groupsFromEmbeddedProvision(in: Bundle.main.bundleURL) {
+            appendUnique(group)
+        }
+
+        // 2. Nếu đang chạy trong Widget (.appex), đọc thêm từ app mẹ (.app)
+        if Bundle.main.bundleURL.pathExtension == "appex" {
+            let hostAppURL = Bundle.main.bundleURL
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+            for group in groupsFromEmbeddedProvision(in: hostAppURL) {
+                appendUnique(group)
+            }
+            if let hostBundleID = Bundle(url: hostAppURL)?.bundleIdentifier {
+                appendUnique("group.\(hostBundleID)")
+            }
+        }
+
+        // 3. Tự chuẩn hóa Bundle ID (xử lý cả dạng .widget ở cuối lẫn .widget.TEAMID ở giữa)
+        if let bundleID = Bundle.main.bundleIdentifier {
+            if bundleID.contains(".widget.") {
+                let normalized = bundleID.replacingOccurrences(of: ".widget.", with: ".")
+                appendUnique("group.\(normalized)")
+            }
+            if bundleID.hasSuffix(".widget") {
+                let normalized = String(bundleID.dropLast(".widget".count))
+                appendUnique("group.\(normalized)")
+            }
+            appendUnique("group.\(bundleID)")
+        }
+
+        // 4. App Group mặc định của project
+        appendUnique("group.com.pixellock.pro")
+
+        return candidates
+    }
+
+    private static func groupsFromEmbeddedProvision(in bundleURL: URL) -> [String] {
+        let provisionURL = bundleURL.appendingPathComponent("embedded.mobileprovision")
+        guard let data = try? Data(contentsOf: provisionURL),
+              let content = String(data: data, encoding: .isoLatin1),
+              let startRange = content.range(of: "<plist"),
+              let endRange = content.range(of: "</plist>") else {
+            return []
+        }
+
+        let plistString = String(content[startRange.lowerBound..<endRange.upperBound])
+        guard let plistData = plistString.data(using: .utf8),
+              let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any],
+              let groups = entitlements["com.apple.security.application-groups"] as? [String] else {
+            return []
+        }
+        return groups
     }
 
     static func saveConfig(_ config: WidgetConfig) {
-        if let data = try? JSONEncoder().encode(config) {
-            defaults.set(data, forKey: configKey)
+        var copy = config
+        copy.updatedAt = Date()
+        guard let data = try? JSONEncoder().encode(copy) else { return }
+
+        // Ghi thẳng ra file trong App Group (đồng bộ tức thì, không bị cache)
+        if let dir = sharedContainerURL {
+            let fileURL = dir.appendingPathComponent(configFileName)
+            try? data.write(to: fileURL, options: .atomic)
         }
+        if let groupID = resolvedAppGroupID, let sharedDefaults = UserDefaults(suiteName: groupID) {
+            sharedDefaults.set(data, forKey: configKey)
+        }
+        // Bản sao cục bộ cho app
+        if let localDir = localDocumentsURL {
+            try? data.write(to: localDir.appendingPathComponent(configFileName), options: .atomic)
+        }
+        UserDefaults.standard.set(data, forKey: configKey)
     }
 
     static func loadConfig() -> WidgetConfig {
-        guard let data = defaults.data(forKey: configKey),
-              let decoded = try? JSONDecoder().decode(WidgetConfig.self, from: data) else {
-            return WidgetConfig()
+        let decoder = JSONDecoder()
+
+        if let dir = sharedContainerURL,
+           let data = try? Data(contentsOf: dir.appendingPathComponent(configFileName)),
+           let decoded = try? decoder.decode(WidgetConfig.self, from: data) {
+            return decoded
         }
-        return decoded
+        if let groupID = resolvedAppGroupID,
+           let data = UserDefaults(suiteName: groupID)?.data(forKey: configKey),
+           let decoded = try? decoder.decode(WidgetConfig.self, from: data) {
+            return decoded
+        }
+        if let localDir = localDocumentsURL,
+           let data = try? Data(contentsOf: localDir.appendingPathComponent(configFileName)),
+           let decoded = try? decoder.decode(WidgetConfig.self, from: data) {
+            return decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: configKey),
+           let decoded = try? decoder.decode(WidgetConfig.self, from: data) {
+            return decoded
+        }
+        return WidgetConfig()
     }
 
     static func saveImage(_ image: UIImage) {
-        guard let url = imageURL else { return }
         let resized = resizeImage(image, maxDimension: 480)
-        if let data = resized.pngData() {
-            try? data.write(to: url, options: .atomic)
+        guard let data = resized.pngData() else { return }
+        if let dir = sharedContainerURL {
+            try? data.write(to: dir.appendingPathComponent(imageFileName), options: .atomic)
+        }
+        if let localDir = localDocumentsURL {
+            try? data.write(to: localDir.appendingPathComponent(imageFileName), options: .atomic)
         }
     }
 
     static func loadImage() -> UIImage? {
-        guard let url = imageURL,
-              let data = try? Data(contentsOf: url) else { return nil }
-        return UIImage(data: data)
+        if let dir = sharedContainerURL,
+           let data = try? Data(contentsOf: dir.appendingPathComponent(imageFileName)),
+           let img = UIImage(data: data) {
+            return img
+        }
+        if let localDir = localDocumentsURL,
+           let data = try? Data(contentsOf: localDir.appendingPathComponent(imageFileName)),
+           let img = UIImage(data: data) {
+            return img
+        }
+        return nil
     }
 
     static func dayProgress(for date: Date) -> Double {
