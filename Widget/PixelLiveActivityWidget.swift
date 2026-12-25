@@ -7,18 +7,20 @@ struct PixelLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PixelLiveAttributes.self) { context in
             LockScreenLiveBannerView(state: context.state)
-                .activityBackgroundTint(context.state.theme.backgroundTint.opacity(0.92))
+                .activityBackgroundTint(context.state.theme.backgroundTint.opacity(0.94))
                 .activitySystemActionForegroundColor(context.state.theme.highlightColor)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    DynamicEffectView(
-                        effect: context.state.effect,
-                        stage: context.state.stage,
-                        rotationSteps: context.state.rotationSteps,
-                        pulseToggle: context.state.pulseToggle
+                    RealisticEye3DView(
+                        irisStyle: context.state.irisStyle,
+                        mood: context.state.mood,
+                        gazeX: context.state.gazeX,
+                        gazeY: context.state.gazeY,
+                        blinkAmount: context.state.blinkAmount,
+                        isRightEye: false
                     )
-                    .frame(width: 44, height: 44)
+                    .frame(width: 56, height: 42)
                     .padding(.leading, 4)
                 }
 
@@ -27,30 +29,32 @@ struct PixelLiveActivityWidget: Widget {
                         Image(uiImage: img)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 44, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 11))
+                            .frame(width: 46, height: 46)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 11)
-                                    .stroke(context.state.theme.highlightColor.opacity(0.65), lineWidth: 1.2)
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(context.state.theme.highlightColor.opacity(0.7), lineWidth: 1.3)
                             )
                             .padding(.trailing, 4)
                     } else {
-                        DynamicEffectView(
-                            effect: context.state.effect,
-                            stage: context.state.stage,
-                            rotationSteps: context.state.rotationSteps,
-                            pulseToggle: context.state.pulseToggle
+                        RealisticEye3DView(
+                            irisStyle: context.state.irisStyle,
+                            mood: context.state.mood,
+                            gazeX: context.state.gazeX,
+                            gazeY: context.state.gazeY,
+                            blinkAmount: context.state.blinkAmount,
+                            isRightEye: true
                         )
-                        .frame(width: 44, height: 44)
+                        .frame(width: 56, height: 42)
                         .padding(.trailing, 4)
                     }
                 }
 
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 2) {
-                        Text(context.state.title.isEmpty ? context.state.effect.rawValue : context.state.title)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                        Text(context.state.mood.rawValue)
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(context.state.theme.highlightColor)
                             .lineLimit(1)
 
                         if context.state.showSecondsClock {
@@ -60,68 +64,82 @@ struct PixelLiveActivityWidget: Widget {
                                 countsDown: false,
                                 showsHours: true
                             )
-                            .font(.system(size: 18, weight: .heavy, design: .monospaced))
+                            .font(.system(size: 16, weight: .heavy, design: .monospaced))
                             .monospacedDigit()
-                            .foregroundStyle(context.state.theme.highlightColor)
+                            .foregroundStyle(.white)
                             .contentTransition(.numericText())
                             .lineLimit(1)
                         } else {
-                            Text(context.state.effect.stageName(for: context.state.stage))
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(context.state.theme.highlightColor)
+                            Text(context.state.title.isEmpty ? context.state.irisStyle.rawValue : context.state.title)
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
                                 .lineLimit(1)
                         }
                     }
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 8) {
-                        Button(intent: TriggerIslandEffectIntent(action: "evolve")) {
-                            Label("Thức tỉnh", systemImage: "eye.fill")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 7)
-                                .background(
-                                    Capsule()
-                                        .fill(context.state.theme.highlightColor.opacity(0.32))
-                                )
+                    VStack(spacing: 6) {
+                        // Hàng 1: Nút liếc 4 hướng trực tiếp
+                        HStack(spacing: 6) {
+                            dirButton(icon: "arrow.left", action: "left", tint: context.state.theme.highlightColor)
+                            dirButton(icon: "arrow.up", action: "up", tint: context.state.theme.highlightColor)
+                            dirButton(icon: "arrow.down", action: "down", tint: context.state.theme.highlightColor)
+                            dirButton(icon: "arrow.right", action: "right", tint: context.state.theme.highlightColor)
+                            dirButton(icon: "eye.slash.fill", action: "blink", tint: context.state.theme.highlightColor)
                         }
-                        .buttonStyle(.plain)
 
-                        Button(intent: TriggerIslandEffectIntent(action: "cycle")) {
-                            Label("Đổi mắt", systemImage: "sparkles")
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.92))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 7)
-                                .background(
-                                    Capsule()
-                                        .fill(Color.white.opacity(0.14))
-                                )
+                        // Hàng 2: Chớp & Liếc ngẫu nhiên + Đổi biểu cảm
+                        HStack(spacing: 8) {
+                            Button(intent: TriggerEyeActionIntent(action: "glance")) {
+                                Label("Chớp & Liếc", systemImage: "eye.fill")
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        Capsule().fill(context.state.theme.highlightColor.opacity(0.36))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+
+                            Button(intent: TriggerEyeActionIntent(action: "mood")) {
+                                Label("Biểu cảm", systemImage: "face.smiling")
+                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.92))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        Capsule().fill(Color.white.opacity(0.14))
+                                    )
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                     .padding(.top, 4)
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                DynamicEffectView(
-                    effect: context.state.effect,
-                    stage: context.state.stage,
-                    rotationSteps: context.state.rotationSteps,
-                    pulseToggle: context.state.pulseToggle
+                RealisticEye3DView(
+                    irisStyle: context.state.irisStyle,
+                    mood: context.state.mood,
+                    gazeX: context.state.gazeX,
+                    gazeY: context.state.gazeY,
+                    blinkAmount: context.state.blinkAmount,
+                    isRightEye: false
                 )
-                .frame(width: 22, height: 22)
+                .frame(width: 28, height: 21)
             } compactTrailing: {
                 if context.state.compactMode == .dualEyes {
-                    DynamicEffectView(
-                        effect: context.state.effect,
-                        stage: context.state.stage,
-                        rotationSteps: context.state.rotationSteps,
-                        pulseToggle: context.state.pulseToggle
+                    RealisticEye3DView(
+                        irisStyle: context.state.irisStyle,
+                        mood: context.state.mood,
+                        gazeX: context.state.gazeX,
+                        gazeY: context.state.gazeY,
+                        blinkAmount: context.state.blinkAmount,
+                        isRightEye: true
                     )
-                    .frame(width: 22, height: 22)
+                    .frame(width: 28, height: 21)
                 } else {
                     Text(
                         timerInterval: context.state.clockStart...context.state.clockEnd,
@@ -137,16 +155,33 @@ struct PixelLiveActivityWidget: Widget {
                     .lineLimit(1)
                 }
             } minimal: {
-                DynamicEffectView(
-                    effect: context.state.effect,
-                    stage: context.state.stage,
-                    rotationSteps: context.state.rotationSteps,
-                    pulseToggle: context.state.pulseToggle
+                RealisticEye3DView(
+                    irisStyle: context.state.irisStyle,
+                    mood: context.state.mood,
+                    gazeX: context.state.gazeX,
+                    gazeY: context.state.gazeY,
+                    blinkAmount: context.state.blinkAmount,
+                    isRightEye: false
                 )
-                .frame(width: 22, height: 22)
+                .frame(width: 24, height: 18)
             }
             .keylineTint(context.state.theme.highlightColor)
         }
+    }
+
+    private func dirButton(icon: String, action: String, tint: Color) -> some View {
+        Button(intent: TriggerEyeActionIntent(action: action)) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 24)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(tint.opacity(0.22))
+                )
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -155,7 +190,6 @@ struct LockScreenLiveBannerView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            // Bên trái: Ảnh màu full color hoặc hiệu ứng mắt lớn
             if state.showColorPhoto, let img = SharedStore.loadLivePhoto() {
                 ZStack(alignment: .bottomTrailing) {
                     Image(uiImage: img)
@@ -168,39 +202,54 @@ struct LockScreenLiveBannerView: View {
                                 .stroke(state.theme.highlightColor.opacity(0.75), lineWidth: 1.5)
                         )
 
-                    DynamicEffectView(
-                        effect: state.effect,
-                        stage: state.stage,
-                        rotationSteps: state.rotationSteps,
-                        pulseToggle: state.pulseToggle
+                    RealisticEye3DView(
+                        irisStyle: state.irisStyle,
+                        mood: state.mood,
+                        gazeX: state.gazeX,
+                        gazeY: state.gazeY,
+                        blinkAmount: state.blinkAmount,
+                        isRightEye: false
                     )
-                    .frame(width: 22, height: 22)
-                    .offset(x: 4, y: 4)
+                    .frame(width: 28, height: 21)
+                    .offset(x: 5, y: 4)
                 }
             } else {
-                DynamicEffectView(
-                    effect: state.effect,
-                    stage: state.stage,
-                    rotationSteps: state.rotationSteps,
-                    pulseToggle: state.pulseToggle
-                )
-                .frame(width: 60, height: 60)
+                HStack(spacing: 6) {
+                    RealisticEye3DView(
+                        irisStyle: state.irisStyle,
+                        mood: state.mood,
+                        gazeX: state.gazeX,
+                        gazeY: state.gazeY,
+                        blinkAmount: state.blinkAmount,
+                        isRightEye: false
+                    )
+                    .frame(width: 46, height: 34)
+
+                    RealisticEye3DView(
+                        irisStyle: state.irisStyle,
+                        mood: state.mood,
+                        gazeX: state.gazeX,
+                        gazeY: state.gazeY,
+                        blinkAmount: state.blinkAmount,
+                        isRightEye: true
+                    )
+                    .frame(width: 46, height: 34)
+                }
             }
 
-            // Ở giữa: Tiêu đề + Đồng hồ đếm giây thực tế + Lời nhắn
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(state.title.isEmpty ? state.effect.rawValue : state.title)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                    Text(state.title.isEmpty ? state.irisStyle.rawValue : state.title)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(1)
 
-                    Text(state.effect.stageName(for: state.stage))
+                    Text(state.mood.rawValue)
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundStyle(state.theme.highlightColor)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(state.theme.highlightColor.opacity(0.18)))
+                        .background(Capsule().fill(state.theme.highlightColor.opacity(0.20)))
                         .lineLimit(1)
                 }
 
@@ -211,7 +260,7 @@ struct LockScreenLiveBannerView: View {
                         countsDown: false,
                         showsHours: true
                     )
-                    .font(.system(size: 24, weight: .heavy, design: .monospaced))
+                    .font(.system(size: 22, weight: .heavy, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
@@ -220,7 +269,7 @@ struct LockScreenLiveBannerView: View {
 
                 if !state.subtitle.isEmpty {
                     Text(state.subtitle)
-                        .font(.system(size: 12, design: .rounded))
+                        .font(.system(size: 11, design: .rounded))
                         .foregroundStyle(.white.opacity(0.78))
                         .lineLimit(1)
                 }
@@ -228,13 +277,12 @@ struct LockScreenLiveBannerView: View {
 
             Spacer(minLength: 0)
 
-            // Bên phải: Nút bấm xoay & thức tỉnh ngay trên Màn hình khóa
             VStack(spacing: 6) {
-                Button(intent: TriggerIslandEffectIntent(action: "evolve")) {
+                Button(intent: TriggerEyeActionIntent(action: "glance")) {
                     Image(systemName: "eye.fill")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 30)
+                        .frame(width: 34, height: 28)
                         .background(
                             RoundedRectangle(cornerRadius: 10)
                                 .fill(state.theme.highlightColor.opacity(0.38))
@@ -242,8 +290,8 @@ struct LockScreenLiveBannerView: View {
                 }
                 .buttonStyle(.plain)
 
-                Button(intent: TriggerIslandEffectIntent(action: "cycle")) {
-                    Image(systemName: "sparkles")
+                Button(intent: TriggerEyeActionIntent(action: "mood")) {
+                    Image(systemName: "face.smiling")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.9))
                         .frame(width: 34, height: 28)
