@@ -4,6 +4,10 @@ import UIKit
 import ActivityKit
 import AppIntents
 
+extension Notification.Name {
+    static let rioLyricControl = Notification.Name("com.rio.lock.lyricControl")
+}
+
 enum LiveActivityMode: String, CaseIterable, Identifiable, Codable, Hashable {
     case animeEyes = "Mắt Anime"
     case spotifyLyrics = "Spotify Lyric"
@@ -172,7 +176,7 @@ struct PixelLiveAttributes: ActivityAttributes {
         var clockStart: Date
         var clockEnd: Date
 
-        // Spotify Lyrics
+        // Lyric & Music
         var trackTitle: String
         var artistName: String
         var currentLyric: String
@@ -262,9 +266,32 @@ extension SharedStore {
     }
 }
 
+struct TriggerLyricControlIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Căn nhịp Lyric Dynamic Island"
+    static var description = IntentDescription("Tua lùi 1s, tua tới 1s hoặc tạm dừng lời bài hát ngay trên Dynamic Island.")
+
+    @Parameter(title: "Lệnh")
+    var action: String
+
+    init() { self.action = "playPause" }
+    init(action: String) { self.action = action }
+
+    func perform() async throws -> some IntentResult {
+        let cmd = action
+        await MainActor.run {
+            NotificationCenter.default.post(
+                name: .rioLyricControl,
+                object: nil,
+                userInfo: ["action": cmd]
+            )
+        }
+        return .result()
+    }
+}
+
 struct TriggerEyeActionIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Điều khiển RIO Dynamic"
-    static var description = IntentDescription("Chớp mắt, liếc 4 hướng, đổi biểu cảm hoặc chuyển giữa Mắt Anime và Spotify Lyric.")
+    static var description = IntentDescription("Chớp mắt, liếc 4 hướng, đổi biểu cảm hoặc chuyển giữa Mắt Anime và Lyric.")
 
     @Parameter(title: "Lệnh")
     var action: String
@@ -363,7 +390,6 @@ struct AnimeEyeView: View {
             let offsetY = CGFloat(cy) * (h * 0.17)
 
             ZStack {
-                // 1. Tròng trắng sắc nét với bóng xám anime từ mí trên
                 LinearGradient(
                     colors: [
                         Color(red: 0.62, green: 0.64, blue: 0.70),
@@ -374,19 +400,16 @@ struct AnimeEyeView: View {
                     endPoint: .bottom
                 )
 
-                // 2. Mống mắt Anime (Sharingan Đỏ / Rinnegan Tím 6 phẩy / Lục Nhãn / Mèo)
                 irisCore(diameter: irisDiameter)
                     .scaleEffect(x: 1.0 - abs(cx) * 0.10, y: 1.0 - abs(cy) * 0.08)
                     .offset(x: offsetX, y: offsetY)
 
-                // 3. Ánh sáng phản chiếu giác mạc (tạo chiều sâu cầu 3D không cần blur)
                 Ellipse()
                     .fill(Color.white.opacity(0.86))
                     .frame(width: irisDiameter * 0.22, height: irisDiameter * 0.13)
                     .rotationEffect(.degrees(-25))
                     .offset(x: offsetX * 0.55 - irisDiameter * 0.22, y: offsetY * 0.55 - irisDiameter * 0.22)
 
-                // 4. Bóng đổ tối gọn từ mí trên
                 LinearGradient(
                     colors: [Color.black.opacity(0.60), Color.clear],
                     startPoint: .top,
@@ -394,11 +417,9 @@ struct AnimeEyeView: View {
                 )
                 .offset(y: CGFloat(topCover - 0.14) * h * 0.5)
 
-                // 5. Mí trên đen sắc nét kiểu nét mực Anime
                 AnimeUpperLid(cover: topCover, tilt: tilt)
                     .fill(Color.black)
 
-                // 6. Mí dưới động (cười / nheo / nháy mắt)
                 AnimeLowerLid(cover: bottomCover, smile: smile)
                     .fill(Color.black)
             }
@@ -524,8 +545,6 @@ struct AnimeEyeView: View {
     }
 }
 
-// MARK: - Các Shape hợp nhất (1 đường vẽ duy nhất -> 120fps)
-
 private struct AnimeAlmondShape: Shape {
     let isRightEye: Bool
 
@@ -535,7 +554,6 @@ private struct AnimeAlmondShape: Shape {
         let h = rect.height
 
         if !isRightEye {
-            // Mắt trái (phía trái màn hình): khóe trong bên phải thấp hơn, đuôi mắt bên trái vút lên sắc nét
             path.move(to: CGPoint(x: 0, y: h * 0.34))
             path.addCurve(
                 to: CGPoint(x: w, y: h * 0.62),
@@ -548,7 +566,6 @@ private struct AnimeAlmondShape: Shape {
                 control2: CGPoint(x: w * 0.22, y: h * 1.02)
             )
         } else {
-            // Mắt phải (phía phải màn hình): đối xứng sắc nét
             path.move(to: CGPoint(x: w, y: h * 0.34))
             path.addCurve(
                 to: CGPoint(x: 0, y: h * 0.62),
@@ -599,11 +616,9 @@ private struct SasukeSharinganPattern: Shape {
         let cy = rect.midY
         let r = min(rect.width, rect.height) * 0.5
 
-        // Viền ngoài đậm + vòng tròn giữa
         p.addEllipse(in: CGRect(x: cx - r * 0.96, y: cy - r * 0.96, width: r * 1.92, height: r * 1.92))
         p.addEllipse(in: CGRect(x: cx - r * 0.54, y: cy - r * 0.54, width: r * 1.08, height: r * 1.08))
 
-        // 3 tia nối sắc nét kiểu Sharingan Sasuke trong ảnh
         for i in 0..<3 {
             let angle = (Double(i) * 120.0 - 90.0) * .pi / 180.0
             let x1 = cx + CGFloat(cos(angle)) * r * 0.22
@@ -624,10 +639,8 @@ private struct SasukeSharinganFill: Shape {
         let cy = rect.midY
         let r = min(rect.width, rect.height) * 0.5
 
-        // Đồng tử trung tâm
         p.addEllipse(in: CGRect(x: cx - r * 0.24, y: cy - r * 0.24, width: r * 0.48, height: r * 0.48))
 
-        // 3 phẩy đen sắc nét bám trên vòng tròn giữa
         for i in 0..<3 {
             let angle = (Double(i) * 120.0 + 30.0) * .pi / 180.0
             let tx = cx + CGFloat(cos(angle)) * r * 0.54
@@ -646,7 +659,6 @@ private struct RinneganRingsPath: Shape {
         let cy = rect.midY
         let r = min(rect.width, rect.height) * 0.5
 
-        // 6 vòng đồng tâm đen chuẩn Rinnegan Sasuke
         for ratio in [0.96, 0.80, 0.64, 0.48, 0.32] {
             let rad = r * CGFloat(ratio)
             p.addEllipse(in: CGRect(x: cx - rad, y: cy - rad, width: rad * 2, height: rad * 2))
@@ -662,10 +674,8 @@ private struct RinneganTomoePath: Shape {
         let cy = rect.midY
         let r = min(rect.width, rect.height) * 0.5
 
-        // Tâm đồng tử đen
         p.addEllipse(in: CGRect(x: cx - r * 0.13, y: cy - r * 0.13, width: r * 0.26, height: r * 0.26))
 
-        // 6 phẩy đen nằm trên 2 vòng trong giống ảnh
         for i in 0..<6 {
             let angle = (Double(i) * 60.0 - 30.0) * .pi / 180.0
             let ringRadius = (i % 2 == 0) ? r * 0.48 : r * 0.64
