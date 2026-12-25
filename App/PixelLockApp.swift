@@ -7,40 +7,61 @@ import UIKit
 
 @main
 struct PixelLockProApp: App {
-    @AppStorage("rio_video_dim") private var videoDim: Double = 0.54
+    @State private var selectedTab = 0
+
+    private var currentAccent: Color {
+        switch selectedTab {
+        case 0: return CyberPalette.crimson
+        case 1: return CyberPalette.neonGreen
+        case 2: return CyberPalette.cyan
+        default: return CyberPalette.violet
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
             ZStack {
-                VideoBackgroundView(dimOpacity: videoDim)
+                CyberBackgroundView(accent: currentAccent)
 
-                TabView {
-                    LiveStudioView(videoDim: $videoDim)
+                TabView(selection: $selectedTab) {
+                    LiveStudioView()
                         .tabItem {
                             Label("Song Nhãn", systemImage: "eye.fill")
                         }
+                        .tag(0)
 
                     SpotifyLyricsView()
                         .tabItem {
-                            Label("Spotify Lyric", systemImage: "music.note.list")
+                            Label("Spotify", systemImage: "music.note.list")
                         }
+                        .tag(1)
+
+                    SystemCoreView()
+                        .tabItem {
+                            Label("RIO Core", systemImage: "terminal.fill")
+                        }
+                        .tag(2)
 
                     ContentView()
                         .tabItem {
                             Label("Tiện ích", systemImage: "square.grid.2x2.fill")
                         }
+                        .tag(3)
                 }
+                .tint(currentAccent)
                 .preferredColorScheme(.dark)
+            }
+            .onOpenURL { url in
+                SpotifyLyricsManager.shared.handleCallbackURL(url)
+                selectedTab = 1
             }
         }
     }
 }
 
-// MARK: - Tab 1: Song Nhãn Anime & Dynamic Island (Siêu mượt)
+// MARK: - Tab 1: Song Nhãn Anime & Dynamic Island
 
 struct LiveStudioView: View {
-    @Binding var videoDim: Double
-
     @State private var eyeCombo: AnimeEyeCombo = .sasukeDual
     @State private var mood: EyeMood = .glare
     @State private var gazeX: Double = 0.0
@@ -64,263 +85,276 @@ struct LiveStudioView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                // Thẻ thương hiệu RIO • @Rioysl
-                Section {
-                    HStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(LinearGradient(colors: [.red, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 44, height: 44)
-                            Text("R")
-                                .font(.system(size: 20, weight: .black, design: .rounded))
-                                .foregroundStyle(.white)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("RIO Lock v4.0")
-                                .font(.headline.bold())
-                            Text("Created by RIO • @Rioysl")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(VideoBackgroundView.bundledVideoURL != nil ? "MP4 ON" : "NO MP4")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.white.opacity(0.14)))
-                    }
-                    .listRowBackground(Color.black.opacity(0.52))
-                }
-
-                Section("Phòng thử Song Nhãn (kéo tay để mắt liếc mượt)") {
-                    VStack(spacing: 14) {
-                        // Mô phỏng viên thuốc Dynamic Island
-                        HStack(spacing: 8) {
-                            AnimeEyeView(
-                                eyeType: eyeCombo.leftEye,
-                                mood: mood,
-                                gazeX: gazeX,
-                                gazeY: gazeY,
-                                blinkAmount: blinkAmount,
-                                isRightEye: false
-                            )
-                            .frame(width: 32, height: 21)
-
-                            Spacer()
-
-                            if compactMode == .dualEyes {
-                                AnimeEyeView(
-                                    eyeType: eyeCombo.rightEye,
-                                    mood: mood,
-                                    gazeX: gazeX,
-                                    gazeY: gazeY,
-                                    blinkAmount: blinkAmount,
-                                    isRightEye: true
-                                )
-                                .frame(width: 32, height: 21)
-                            } else {
-                                let range = SharedStore.todayClockRange()
-                                Text(timerInterval: range.start...range.end, pauseTime: nil, countsDown: false, showsHours: true)
-                                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                                    .monospacedDigit()
-                                    .foregroundStyle(theme.highlightColor)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(width: 184, height: 38)
-                        .background(Capsule().fill(Color.black))
-                        .overlay(Capsule().stroke(eyeCombo.glowColor.opacity(0.5), lineWidth: 1))
-
-                        // Khung thử mắt cỡ lớn không lag
-                        GeometryReader { geo in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    // Header thương hiệu RIO • @Rioysl
+                    CyberCard(accent: eyeCombo.glowColor) {
+                        HStack(spacing: 12) {
                             ZStack {
-                                RoundedRectangle(cornerRadius: 22)
-                                    .fill(Color.black.opacity(0.88))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 22)
-                                            .stroke(eyeCombo.glowColor.opacity(0.35), lineWidth: 1)
-                                    )
-
-                                // Đốm lửa nhỏ giống ảnh nền Sasuke
-                                Circle().fill(Color.orange.opacity(0.7)).frame(width: 3, height: 3).offset(x: -110, y: -32)
-                                Circle().fill(Color.red.opacity(0.8)).frame(width: 2.5, height: 2.5).offset(x: 118, y: -24)
-                                Circle().fill(Color.orange.opacity(0.6)).frame(width: 2.5, height: 2.5).offset(x: 12, y: 38)
-
-                                HStack(spacing: 24) {
-                                    AnimeEyeView(
-                                        eyeType: eyeCombo.leftEye,
-                                        mood: mood,
-                                        gazeX: gazeX,
-                                        gazeY: gazeY,
-                                        blinkAmount: blinkAmount,
-                                        isRightEye: false
-                                    )
-                                    .frame(width: 112, height: 74)
-
-                                    AnimeEyeView(
-                                        eyeType: eyeCombo.rightEye,
-                                        mood: mood,
-                                        gazeX: gazeX,
-                                        gazeY: gazeY,
-                                        blinkAmount: blinkAmount,
-                                        isRightEye: true
-                                    )
-                                    .frame(width: 112, height: 74)
-                                }
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(LinearGradient(colors: [CyberPalette.crimson, CyberPalette.violet], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(width: 46, height: 46)
+                                Text("R")
+                                    .font(.system(size: 22, weight: .black, design: .rounded))
+                                    .foregroundStyle(.white)
                             }
-                            .contentShape(Rectangle())
-                            .highPriorityGesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onChanged { value in
-                                        let nx = ((value.location.x / max(geo.size.width, 1)) - 0.5) * 2.2
-                                        let ny = ((value.location.y / max(geo.size.height, 1)) - 0.5) * 2.2
-                                        gazeX = min(max(nx, -1.0), 1.0)
-                                        gazeY = min(max(ny, -1.0), 1.0)
-                                    }
-                                    .onEnded { _ in
-                                        updateRunningActivity()
-                                    }
-                            )
-                        }
-                        .frame(height: 126)
-
-                        HStack(spacing: 8) {
-                            quickGazeButton("Trái", icon: "arrow.left") { setGaze(-0.85, 0.0) }
-                            quickGazeButton("Lên", icon: "arrow.up") { setGaze(0.0, -0.76) }
-                            quickGazeButton("Chớp", icon: "eye.slash") { performBlinkAndGlance(randomMove: false) }
-                            quickGazeButton("Xuống", icon: "arrow.down") { setGaze(0.0, 0.70) }
-                            quickGazeButton("Phải", icon: "arrow.right") { setGaze(0.85, 0.0) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("RIO OS v5.0")
+                                    .font(.system(size: 17, weight: .black, design: .rounded))
+                                Text("Engineered by RIO • @Rioysl")
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .foregroundStyle(.white.opacity(0.65))
+                            }
+                            Spacer()
+                            Label("LIVE", systemImage: "waveform.path.ecg")
+                                .font(.system(size: 10, weight: .black, design: .monospaced))
+                                .foregroundStyle(CyberPalette.neonGreen)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(CyberPalette.neonGreen.opacity(0.16)))
                         }
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                }
 
-                Section("1. Chọn bộ mắt & Biểu cảm") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(AnimeEyeCombo.allCases) { item in
-                                Button {
-                                    eyeCombo = item
-                                    performBlinkAndGlance(randomMove: false)
-                                } label: {
-                                    VStack(spacing: 6) {
-                                        HStack(spacing: 4) {
-                                            AnimeEyeView(eyeType: item.leftEye, mood: .glare, gazeX: 0, gazeY: 0, blinkAmount: 0, isRightEye: false)
-                                                .frame(width: 34, height: 22)
-                                            AnimeEyeView(eyeType: item.rightEye, mood: .glare, gazeX: 0, gazeY: 0, blinkAmount: 0, isRightEye: true)
-                                                .frame(width: 34, height: 22)
+                    // Dynamic Island Preview + Sân khấu Song Nhãn cảm ứng
+                    CyberSectionHeader(title: "Dynamic Island & Song Nhãn", badge: "120FPS", accent: eyeCombo.glowColor)
+
+                    CyberCard(accent: eyeCombo.glowColor, padding: 12) {
+                        VStack(spacing: 14) {
+                            HStack(spacing: 8) {
+                                AnimeEyeView(eyeType: eyeCombo.leftEye, mood: mood, gazeX: gazeX, gazeY: gazeY, blinkAmount: blinkAmount, isRightEye: false)
+                                    .frame(width: 32, height: 21)
+                                Spacer()
+                                if compactMode == .dualEyes {
+                                    AnimeEyeView(eyeType: eyeCombo.rightEye, mood: mood, gazeX: gazeX, gazeY: gazeY, blinkAmount: blinkAmount, isRightEye: true)
+                                        .frame(width: 32, height: 21)
+                                } else {
+                                    let range = SharedStore.todayClockRange()
+                                    Text(timerInterval: range.start...range.end, pauseTime: nil, countsDown: false, showsHours: true)
+                                        .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                        .monospacedDigit()
+                                        .foregroundStyle(theme.highlightColor)
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(width: 192, height: 38)
+                            .background(Capsule().fill(Color.black))
+                            .overlay(Capsule().stroke(eyeCombo.glowColor.opacity(0.65), lineWidth: 1.2))
+                            .shadow(color: eyeCombo.glowColor.opacity(0.35), radius: 10)
+                            .frame(maxWidth: .infinity)
+
+                            GeometryReader { geo in
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .fill(Color.black.opacity(0.92))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                .stroke(eyeCombo.glowColor.opacity(0.35), lineWidth: 1)
+                                        )
+
+                                    Circle().fill(Color.orange.opacity(0.75)).frame(width: 3, height: 3).offset(x: -115, y: -32)
+                                    Circle().fill(Color.red.opacity(0.85)).frame(width: 2.5, height: 2.5).offset(x: 118, y: -22)
+                                    Circle().fill(Color.orange.opacity(0.6)).frame(width: 2.5, height: 2.5).offset(x: 14, y: 38)
+
+                                    HStack(spacing: 24) {
+                                        AnimeEyeView(eyeType: eyeCombo.leftEye, mood: mood, gazeX: gazeX, gazeY: gazeY, blinkAmount: blinkAmount, isRightEye: false)
+                                            .frame(width: 110, height: 72)
+                                        AnimeEyeView(eyeType: eyeCombo.rightEye, mood: mood, gazeX: gazeX, gazeY: gazeY, blinkAmount: blinkAmount, isRightEye: true)
+                                            .frame(width: 110, height: 72)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                                .highPriorityGesture(
+                                    DragGesture(minimumDistance: 0)
+                                        .onChanged { value in
+                                            let nx = ((value.location.x / max(geo.size.width, 1)) - 0.5) * 2.2
+                                            let ny = ((value.location.y / max(geo.size.height, 1)) - 0.5) * 2.2
+                                            gazeX = min(max(nx, -1.0), 1.0)
+                                            gazeY = min(max(ny, -1.0), 1.0)
                                         }
-                                        Text(item.rawValue)
-                                            .font(.caption2.bold())
-                                            .foregroundStyle(.white)
-                                    }
-                                    .frame(width: 96, height: 68)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 14)
-                                            .fill(eyeCombo == item ? item.glowColor.opacity(0.28) : Color.white.opacity(0.08))
-                                    )
-                                }
-                                .buttonStyle(.plain)
+                                        .onEnded { _ in
+                                            updateRunningActivity()
+                                        }
+                                )
+                            }
+                            .frame(height: 126)
+
+                            HStack(spacing: 8) {
+                                quickGazeButton("Trái", icon: "arrow.left") { setGaze(-0.85, 0.0) }
+                                quickGazeButton("Lên", icon: "arrow.up") { setGaze(0.0, -0.76) }
+                                quickGazeButton("Chớp", icon: "eye.slash") { performBlinkAndGlance(randomMove: false) }
+                                quickGazeButton("Xuống", icon: "arrow.down") { setGaze(0.0, 0.70) }
+                                quickGazeButton("Phải", icon: "arrow.right") { setGaze(0.85, 0.0) }
                             }
                         }
-                        .padding(.vertical, 4)
                     }
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(EyeMood.allCases) { item in
-                                Button {
-                                    withAnimation(.easeOut(duration: 0.18)) {
-                                        mood = item
+                    // Chọn mắt & biểu cảm
+                    CyberSectionHeader(title: "Bộ mắt & Biểu cảm", badge: eyeCombo.rawValue, accent: eyeCombo.glowColor)
+
+                    CyberCard(accent: eyeCombo.glowColor) {
+                        VStack(spacing: 12) {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(AnimeEyeCombo.allCases) { item in
+                                        Button {
+                                            withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) {
+                                                eyeCombo = item
+                                            }
+                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                            performBlinkAndGlance(randomMove: false)
+                                        } label: {
+                                            VStack(spacing: 6) {
+                                                HStack(spacing: 4) {
+                                                    AnimeEyeView(eyeType: item.leftEye, mood: .glare, gazeX: 0, gazeY: 0, blinkAmount: 0, isRightEye: false)
+                                                        .frame(width: 34, height: 22)
+                                                    AnimeEyeView(eyeType: item.rightEye, mood: .glare, gazeX: 0, gazeY: 0, blinkAmount: 0, isRightEye: true)
+                                                        .frame(width: 34, height: 22)
+                                                }
+                                                Text(item.rawValue)
+                                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                                    .foregroundStyle(.white)
+                                            }
+                                            .frame(width: 98, height: 68)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 14)
+                                                    .fill(eyeCombo == item ? item.glowColor.opacity(0.28) : Color.white.opacity(0.06))
+                                                    .overlay(
+                                                        RoundedRectangle(cornerRadius: 14)
+                                                            .stroke(eyeCombo == item ? item.glowColor : Color.clear, lineWidth: 1.2)
+                                                    )
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    updateRunningActivity()
-                                } label: {
-                                    Label(item.rawValue, systemImage: item.icon)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 7)
-                                        .background(Capsule().fill(mood == item ? theme.highlightColor : Color.white.opacity(0.12)))
-                                        .foregroundStyle(.white)
                                 }
-                                .buttonStyle(.plain)
                             }
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(EyeMood.allCases) { item in
+                                        Button {
+                                            withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
+                                                mood = item
+                                            }
+                                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                                            updateRunningActivity()
+                                        } label: {
+                                            Label(item.rawValue, systemImage: item.icon)
+                                                .font(.caption.weight(.bold))
+                                                .padding(.horizontal, 11)
+                                                .padding(.vertical, 7)
+                                                .background(Capsule().fill(mood == item ? eyeCombo.glowColor : Color.white.opacity(0.10)))
+                                                .foregroundStyle(.white)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+
+                            Toggle("Tự chớp & liếc tự nhiên trong phòng thử", isOn: $autoLifePreview)
+                                .font(.subheadline)
+                                .tint(eyeCombo.glowColor)
                         }
-                        .padding(.vertical, 4)
                     }
 
-                    Toggle("Tự chớp & liếc tự nhiên", isOn: $autoLifePreview)
+                    // Cài đặt Live Activity
+                    CyberSectionHeader(title: "Cấu hình Dynamic & Ảnh màu", badge: "LIVE KIT", accent: eyeCombo.glowColor)
+
+                    CyberCard(accent: eyeCombo.glowColor) {
+                        VStack(spacing: 12) {
+                            HStack {
+                                Text("Dynamic thu gọn")
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: $compactMode) {
+                                    ForEach(IslandCompactMode.allCases) { mode in
+                                        Text(mode.rawValue).tag(mode)
+                                    }
+                                }
+                                .tint(eyeCombo.glowColor)
+                            }
+
+                            Divider().overlay(Color.white.opacity(0.1))
+
+                            HStack {
+                                Text("Tông màu thẻ Live")
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: $theme) {
+                                    ForEach(LiveThemeStyle.allCases) { item in
+                                        Text(item.rawValue).tag(item)
+                                    }
+                                }
+                                .tint(eyeCombo.glowColor)
+                            }
+
+                            Divider().overlay(Color.white.opacity(0.1))
+
+                            Toggle("Đồng hồ đếm giây thực tế (HH:MM:SS)", isOn: $showSecondsClock)
+                                .font(.subheadline)
+                                .tint(eyeCombo.glowColor)
+
+                            Toggle("Gắn ảnh màu ở Màn hình khóa", isOn: $showColorPhoto)
+                                .font(.subheadline)
+                                .tint(eyeCombo.glowColor)
+
+                            if showColorPhoto {
+                                PhotosPicker(selection: $photoPickerItem, matching: .images) {
+                                    HStack {
+                                        Image(systemName: "photo.fill.on.rectangle.fill")
+                                        Text(livePhoto == nil ? "Chọn ảnh màu từ Thư viện" : "Đổi ảnh màu khác")
+                                            .fontWeight(.semibold)
+                                        Spacer()
+                                    }
+                                    .font(.subheadline)
+                                    .foregroundStyle(eyeCombo.glowColor)
+                                    .padding(10)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(eyeCombo.glowColor.opacity(0.14)))
+                                }
+                            }
+
+                            TextField("Tiêu đề thẻ (ví dụ: RIO)", text: $titleText)
+                                .padding(10)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.07)))
+
+                            TextField("Phụ đề (@Rioysl)", text: $subtitleText)
+                                .padding(10)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.07)))
+                        }
+                    }
+
+                    // Nút kích hoạt
+                    VStack(spacing: 10) {
+                        Button(action: startOrUpdateEyeActivity) {
+                            Label("Bật / Cập nhật Song Nhãn lên Island", systemImage: "bolt.fill")
+                        }
+                        .buttonStyle(CyberPrimaryButtonStyle(accent: eyeCombo.glowColor))
+
+                        Button(action: stopLiveActivity) {
+                            Label("Tắt Live Activity", systemImage: "xmark.circle.fill")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.white.opacity(0.75))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+
+                        if !statusMessage.isEmpty {
+                            Text(statusMessage)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(CyberPalette.neonGreen)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 4)
+                        }
+                    }
                 }
-                .listRowBackground(Color.black.opacity(0.52))
-
-                Section("2. Dynamic Island, Ảnh màu & Nền Video") {
-                    Picker("Dynamic thu gọn", selection: $compactMode) {
-                        ForEach(IslandCompactMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-
-                    Picker("Tông màu thẻ Live", selection: $theme) {
-                        ForEach(LiveThemeStyle.allCases) { item in
-                            Text(item.rawValue).tag(item)
-                        }
-                    }
-
-                    Toggle("Hiện đồng hồ đếm giây (HH:MM:SS)", isOn: $showSecondsClock)
-                    Toggle("Gắn ảnh màu trên Màn hình khóa", isOn: $showColorPhoto)
-
-                    if showColorPhoto {
-                        PhotosPicker(selection: $photoPickerItem, matching: .images) {
-                            Label(
-                                livePhoto == nil ? "Chọn ảnh màu từ Thư viện" : "Đổi ảnh màu khác",
-                                systemImage: "photo.fill.on.rectangle.fill"
-                            )
-                        }
-                    }
-
-                    TextField("Tiêu đề", text: $titleText)
-                    TextField("Phụ đề", text: $subtitleText)
-
-                    VStack(alignment: .leading) {
-                        Text("Độ tối phủ nền MP4: \(Int(videoDim * 100))%")
-                            .font(.subheadline)
-                        Slider(value: $videoDim, in: 0.15...0.85, step: 0.05)
-                    }
-                }
-                .listRowBackground(Color.black.opacity(0.52))
-
-                Section {
-                    Button(action: startOrUpdateEyeActivity) {
-                        HStack {
-                            Spacer()
-                            Label("Bật / Cập nhật Song Nhãn lên Island", systemImage: "bolt.circle.fill")
-                                .fontWeight(.bold)
-                            Spacer()
-                        }
-                    }
-
-                    Button(role: .destructive, action: stopLiveActivity) {
-                        HStack {
-                            Spacer()
-                            Label("Tắt Live Activity", systemImage: "xmark.circle")
-                            Spacer()
-                        }
-                    }
-                } footer: {
-                    if !statusMessage.isEmpty {
-                        Text(statusMessage)
-                            .foregroundStyle(.green)
-                    }
-                }
-                .listRowBackground(Color.black.opacity(0.52))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
-            .scrollContentBackground(.hidden)
-            .background(Color.clear)
             .navigationTitle("RIO Dynamic")
-            .onAppear {
-                livePhoto = SharedStore.loadLivePhoto()
-            }
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear { livePhoto = SharedStore.loadLivePhoto() }
             .onReceive(autoLifeTimer) { _ in
                 guard autoLifePreview else { return }
                 performBlinkAndGlance(randomMove: true, pushToIsland: false)
@@ -344,22 +378,22 @@ struct LiveStudioView: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: icon).font(.caption.weight(.bold))
-                Text(label).font(.caption2)
+                Text(label).font(.system(size: 10, weight: .semibold))
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.62)))
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.09)))
             .foregroundStyle(.white)
         }
         .buttonStyle(.plain)
     }
 
     private func setGaze(_ x: Double, _ y: Double) {
-        withAnimation(.easeOut(duration: 0.16)) {
-            gazeX = x
-            gazeY = y
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.72)) {
+            gazeX = x; gazeY = y
         }
         stepCounter += 1
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         updateRunningActivity()
     }
 
@@ -370,8 +404,7 @@ struct LiveStudioView: View {
             try? await Task.sleep(nanoseconds: 110_000_000)
             if randomMove {
                 let target = SharedStore.nextRandomGaze(avoiding: gazeX, currentY: gazeY)
-                gazeX = target.0
-                gazeY = target.1
+                gazeX = target.0; gazeY = target.1
             }
             withAnimation(.easeOut(duration: 0.11)) { blinkAmount = 0.0 }
             stepCounter += 1
@@ -421,7 +454,7 @@ struct LiveStudioView: View {
                 }
                 await MainActor.run {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    statusMessage = "Đã đẩy Song Nhãn lên Dynamic Island!"
+                    statusMessage = "✓ Đã cập nhật Song Nhãn lên Dynamic Island."
                 }
             }
             return
@@ -434,9 +467,9 @@ struct LiveStudioView: View {
                 pushType: nil
             )
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-            statusMessage = "Đã bật Song Nhãn RIO trên Dynamic Island!"
+            statusMessage = "✓ Đã bật Song Nhãn RIO trên Dynamic Island!"
         } catch {
-            statusMessage = "Không bật được: \(error.localizedDescription)"
+            statusMessage = "Lỗi bật Live Activity: \(error.localizedDescription)"
         }
     }
 
@@ -463,137 +496,399 @@ struct LiveStudioView: View {
     }
 }
 
-// MARK: - Tab 2: Spotify Live Lyric
+// MARK: - Tab 2: Spotify Live Lyric (External Safari/Spotify Auth + Chẩn đoán trực tiếp)
 
 struct SpotifyLyricsView: View {
     @ObservedObject private var spotify = SpotifyLyricsManager.shared
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Xem trước Lyric trên Dynamic Island") {
-                    VStack(spacing: 12) {
-                        // Pill Dynamic Island đang chạy Lyric
-                        HStack(spacing: 8) {
-                            if let img = spotify.coverImage {
-                                Image(uiImage: img)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: 22, height: 22)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                            } else {
-                                Image(systemName: "music.note")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.green)
-                            }
-                            Spacer()
-                            Text(spotify.currentLyric)
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color(red: 0.28, green: 0.98, blue: 0.58))
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(width: 220, height: 36)
-                        .background(Capsule().fill(Color.black))
-                        .overlay(Capsule().stroke(Color.green.opacity(0.5), lineWidth: 1))
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    CyberSectionHeader(title: "Dynamic Lyric Preview", badge: spotify.isAuthorized ? "CONNECTED" : "OFFLINE", accent: CyberPalette.neonGreen)
 
-                        // Thẻ Lyric đầy đủ
-                        HStack(spacing: 12) {
-                            if let img = spotify.coverImage {
-                                Image(uiImage: img)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: 62, height: 62)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                            } else {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 14).fill(Color.green.opacity(0.2))
-                                    Image(systemName: "music.mic")
-                                        .font(.title2)
-                                        .foregroundStyle(.green)
+                    CyberCard(accent: CyberPalette.neonGreen) {
+                        VStack(spacing: 14) {
+                            HStack(spacing: 8) {
+                                if let img = spotify.coverImage {
+                                    Image(uiImage: img)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 22, height: 22)
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                } else {
+                                    Image(systemName: "music.note")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(CyberPalette.neonGreen)
                                 }
-                                .frame(width: 62, height: 62)
-                            }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(spotify.trackTitle)
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
+                                Spacer()
                                 Text(spotify.currentLyric)
-                                    .font(.callout.weight(.heavy))
-                                    .foregroundStyle(Color(red: 0.28, green: 0.98, blue: 0.58))
-                                    .lineLimit(2)
-                                Text(spotify.nextLyric)
-                                    .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.65))
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(CyberPalette.neonGreen)
                                     .lineLimit(1)
                             }
-                            Spacer(minLength: 0)
+                            .padding(.horizontal, 12)
+                            .frame(width: 230, height: 36)
+                            .background(Capsule().fill(Color.black))
+                            .overlay(Capsule().stroke(CyberPalette.neonGreen.opacity(0.6), lineWidth: 1))
+                            .frame(maxWidth: .infinity)
+
+                            HStack(spacing: 12) {
+                                if let img = spotify.coverImage {
+                                    Image(uiImage: img)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 62, height: 62)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                                } else {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 14).fill(CyberPalette.neonGreen.opacity(0.16))
+                                        Image(systemName: "waveform")
+                                            .font(.title2)
+                                            .foregroundStyle(CyberPalette.neonGreen)
+                                    }
+                                    .frame(width: 62, height: 62)
+                                }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(spotify.trackTitle)
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                    Text(spotify.currentLyric)
+                                        .font(.callout.weight(.heavy))
+                                        .foregroundStyle(CyberPalette.neonGreen)
+                                        .lineLimit(2)
+                                    Text(spotify.nextLyric)
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.62))
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(12)
+                            .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.75)))
                         }
-                        .padding(14)
-                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.black.opacity(0.84)))
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                }
 
-                Section("1. Kích hoạt Spotify Lyric") {
-                    Toggle("Bật chạy Lyric lên Dynamic Island", isOn: Binding(
-                        get: { spotify.isSyncing },
-                        set: { spotify.toggleLyricsMode(enabled: $0) }
-                    ))
-                    .tint(.green)
+                    CyberSectionHeader(title: "Kết nối & Điều khiển Spotify", badge: "OAUTH PKCE", accent: CyberPalette.neonGreen)
 
-                    Toggle("Giữ đồng bộ chạy nền khi thoát app", isOn: $spotify.keepAliveInBackground)
-                        .tint(.green)
+                    CyberCard(accent: CyberPalette.neonGreen) {
+                        VStack(spacing: 12) {
+                            TextField("Dán Spotify Client ID tại đây", text: $spotify.clientID)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .font(.system(size: 13, design: .monospaced))
+                                .padding(11)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
 
-                    if spotify.isAuthorized {
-                        Button("Cập nhật bài hát ngay") {
-                            Task { await spotify.fetchCurrentlyPlaying() }
+                            Button {
+                                spotify.authorizeExternally()
+                            } label: {
+                                Label(
+                                    spotify.isAuthorized ? "Ủy quyền lại qua Safari / Spotify" : "Ủy quyền qua Safari / Spotify",
+                                    systemImage: "arrow.up.forward.app.fill"
+                                )
+                            }
+                            .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.neonGreen))
+
+                            Toggle("Bật đồng bộ Lyric lên Dynamic Island", isOn: Binding(
+                                get: { spotify.isSyncing },
+                                set: { spotify.toggleLyricsMode(enabled: $0) }
+                            ))
+                            .font(.subheadline.weight(.semibold))
+                            .tint(CyberPalette.neonGreen)
+
+                            Toggle("Chạy nền liên tục khi thoát app", isOn: $spotify.keepAliveInBackground)
+                                .font(.subheadline)
+                                .tint(CyberPalette.neonGreen)
+
+                            HStack(spacing: 8) {
+                                Button {
+                                    spotify.openSpotifyApp()
+                                } label: {
+                                    Label("Mở Spotify", systemImage: "play.circle.fill")
+                                        .font(.caption.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(RoundedRectangle(cornerRadius: 12).fill(CyberPalette.neonGreen.opacity(0.20)))
+                                        .foregroundStyle(CyberPalette.neonGreen)
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    Task { await spotify.fetchCurrentlyPlaying() }
+                                } label: {
+                                    Label("Quét bài ngay", systemImage: "arrow.clockwise")
+                                        .font(.caption.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.10)))
+                                        .foregroundStyle(.white)
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    spotify.startDemoLyric()
+                                } label: {
+                                    Label("Test Demo", systemImage: "sparkles")
+                                        .font(.caption.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(RoundedRectangle(cornerRadius: 12).fill(CyberPalette.cyan.opacity(0.20)))
+                                        .foregroundStyle(CyberPalette.cyan)
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            if spotify.isAuthorized {
+                                Button("Ngắt kết nối tài khoản Spotify") {
+                                    spotify.disconnectSpotify()
+                                }
+                                .font(.caption.bold())
+                                .foregroundStyle(CyberPalette.crimson)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                            }
                         }
-                        Button("Ngắt kết nối Spotify", role: .destructive) {
-                            spotify.disconnectSpotify()
-                        }
-                    } else {
-                        Button {
-                            spotify.authorizeAndStart()
-                        } label: {
-                            Label("Ủy quyền tài khoản Spotify", systemImage: "person.badge.key.fill")
-                                .fontWeight(.bold)
-                                .foregroundStyle(.green)
+                    }
+
+                    // Console chẩn đoán Spotify thực tế
+                    CyberSectionHeader(title: "Nhật ký chẩn đoán Spotify", badge: "DEBUG LOG", accent: CyberPalette.cyan)
+
+                    CyberCard(accent: CyberPalette.cyan) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Redirect URI bắt buộc trên Dashboard: riolock://spotify-callback")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .foregroundStyle(CyberPalette.cyan)
+
+                            Divider().overlay(Color.white.opacity(0.1))
+
+                            ForEach(Array(spotify.debugLogs.prefix(6).enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .foregroundStyle(.white.opacity(0.82))
+                            }
                         }
                     }
                 }
-                .listRowBackground(Color.black.opacity(0.52))
-
-                Section {
-                    TextField("Dán Spotify Client ID tại đây", text: $spotify.clientID)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } header: {
-                    Text("2. Cấu hình Spotify App (Miễn phí)")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Cách lấy Client ID (1 phút): Vào developer.spotify.com → Create App → thêm Redirect URI chính xác là: riolock://spotify-callback → dán Client ID vào ô trên.")
-                        if !spotify.statusText.isEmpty {
-                            Text(spotify.statusText)
-                                .foregroundStyle(.green)
-                        }
-                        Text("RIO Lock • Made by RIO (@Rioysl)")
-                            .foregroundStyle(.secondary)
-                    }
-                    .font(.caption)
-                }
-                .listRowBackground(Color.black.opacity(0.52))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
-            .scrollContentBackground(.hidden)
-            .background(Color.clear)
             .navigationTitle("Spotify Lyric")
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
 
-// MARK: - Tab 3: Tiện ích Màn hình chính & Màn hình khóa
+// MARK: - Tab 3: RIO Core (Xử lý hệ thống sâu + Trình chạy Code JavaScriptCore)
+
+struct SystemCoreView: View {
+    @ObservedObject private var core = SystemCoreManager.shared
+    @State private var quickCommand: String = ""
+    private let refreshTimer = Timer.publish(every: 3.0, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    CyberSectionHeader(title: "Giám sát phần cứng iOS", badge: "REALTIME", accent: CyberPalette.cyan)
+
+                    // Lưới 2x2 chỉ số sâu
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        metricTile(
+                            title: "BỘ NHỚ RAM",
+                            value: String(format: "%.2f GB", core.metrics.ramUsedGB),
+                            sub: String(format: "Tổng %.1f GB (%.0f%%)", core.metrics.ramTotalGB, core.metrics.ramRatio * 100),
+                            progress: core.metrics.ramRatio,
+                            color: CyberPalette.cyan
+                        )
+                        metricTile(
+                            title: "BỘ NHỚ TRONG",
+                            value: String(format: "%.1f GB", core.metrics.storageFreeGB),
+                            sub: String(format: "Còn trống / %.0f GB", core.metrics.storageTotalGB),
+                            progress: core.metrics.storageRatio,
+                            color: CyberPalette.violet
+                        )
+                        metricTile(
+                            title: "NHIỆT ĐỘ & CPU",
+                            value: core.metrics.thermalText,
+                            sub: "\(core.metrics.cpuCores) nhân • Up \(core.metrics.uptimeText)",
+                            progress: core.metrics.lowPowerMode ? 0.35 : 0.78,
+                            color: core.metrics.thermalColor
+                        )
+                        metricTile(
+                            title: "PIN & MẠNG",
+                            value: "\(core.metrics.batteryPercent)% • \(core.metrics.networkType)",
+                            sub: "IP: \(core.metrics.localIP)",
+                            progress: Double(core.metrics.batteryPercent) / 100.0,
+                            color: CyberPalette.neonGreen
+                        )
+                    }
+
+                    // Công cụ xử lý hệ thống
+                    CyberCard(accent: CyberPalette.cyan) {
+                        VStack(spacing: 10) {
+                            HStack(spacing: 10) {
+                                Button {
+                                    core.flushSystemCache()
+                                } label: {
+                                    Label("Dọn Cache & Nạp Widget", systemImage: "bolt.shield.fill")
+                                }
+                                .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.cyan))
+
+                                Button {
+                                    core.refreshMetrics()
+                                    UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                                } label: {
+                                    Image(systemName: "arrow.triangle.2.circlepath")
+                                        .font(.headline)
+                                        .foregroundStyle(.white)
+                                        .frame(width: 48, height: 46)
+                                        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.12)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    // Trình chạy Code JavaScript & CLI Terminal
+                    CyberSectionHeader(title: "RIO Code Runner & Terminal", badge: "JSC ENGINE", accent: CyberPalette.neonGreen)
+
+                    CyberCard(accent: CyberPalette.neonGreen) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    presetChip("sysinfo") { core.executeInput("sysinfo") }
+                                    presetChip("net") { core.executeInput("net") }
+                                    presetChip("bench") { core.executeInput("bench") }
+                                    presetChip("spotify") { core.executeInput("spotify") }
+                                    presetChip("flush") { core.executeInput("flush") }
+                                    presetChip("clear") { core.executeInput("clear") }
+                                }
+                            }
+
+                            TextEditor(text: $core.codeInput)
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(CyberPalette.neonGreen)
+                                .scrollContentBackground(.hidden)
+                                .frame(height: 118)
+                                .padding(8)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(0.85)))
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(CyberPalette.neonGreen.opacity(0.35), lineWidth: 1))
+
+                            HStack(spacing: 8) {
+                                Button {
+                                    core.executeInput(core.codeInput)
+                                } label: {
+                                    Label("CHẠY CODE JS", systemImage: "play.fill")
+                                }
+                                .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.neonGreen))
+
+                                Button {
+                                    core.codeInput = ""
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .foregroundStyle(.white.opacity(0.8))
+                                        .frame(width: 46, height: 46)
+                                        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.10)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            HStack(spacing: 8) {
+                                TextField("Gõ lệnh nhanh (vd: help, sysinfo, 2**16)...", text: $quickCommand)
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .padding(9)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                                    .onSubmit {
+                                        core.executeInput(quickCommand)
+                                        quickCommand = ""
+                                    }
+
+                                Button("Gửi") {
+                                    core.executeInput(quickCommand)
+                                    quickCommand = ""
+                                }
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 9)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(CyberPalette.cyan.opacity(0.25)))
+                                .foregroundStyle(CyberPalette.cyan)
+                            }
+
+                            // Cửa sổ kết quả Terminal
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(Array(core.terminalOutput.suffix(10).enumerated()), id: \.offset) { _, line in
+                                    Text(line)
+                                        .font(.system(size: 11, design: .monospaced))
+                                        .foregroundStyle(line.contains("ERROR") ? CyberPalette.crimson : CyberPalette.neonGreen.opacity(0.92))
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(0.88)))
+                        }
+                    }
+
+                    Text("RIO OS v5.0 • Core System by RIO (@Rioysl)")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .padding(.bottom, 8)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+            .navigationTitle("RIO Core")
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear { core.refreshMetrics() }
+            .onReceive(refreshTimer) { _ in core.refreshMetrics() }
+        }
+    }
+
+    private func metricTile(title: String, value: String, sub: String, progress: Double, color: Color) -> some View {
+        CyberCard(accent: color, padding: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                    .foregroundStyle(color)
+                Text(value)
+                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text(sub)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.62))
+                    .lineLimit(1)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.12))
+                        Capsule()
+                            .fill(color)
+                            .frame(width: geo.size.width * CGFloat(min(max(progress, 0.04), 1.0)))
+                            .animation(.spring(response: 0.45, dampingFraction: 0.8), value: progress)
+                    }
+                }
+                .frame(height: 5)
+            }
+        }
+    }
+
+    private func presetChip(_ cmd: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("$ \(cmd)")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundStyle(CyberPalette.cyan)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(CyberPalette.cyan.opacity(0.15)))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Tab 4: Tiện ích Màn hình chính & Màn hình khóa
 
 struct ContentView: View {
     @State private var config = WidgetConfig()
@@ -605,194 +900,200 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Xem trước Tiện ích RIO") {
-                    VStack(spacing: 12) {
-                        HStack(spacing: 12) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 16)
-                                    .fill(Color.black.opacity(0.84))
-                                lockRectangularPreview
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 8)
-                            }
-                            .frame(height: 82)
-                            .clipped()
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    CyberSectionHeader(title: "Xem trước Tiện ích RIO", badge: resolvedGroup != nil ? "SYNC OK" : "DIRECT", accent: CyberPalette.violet)
 
-                            ZStack {
-                                Circle()
-                                    .fill(Color.black.opacity(0.84))
-                                if config.showCircularRing {
-                                    Circle()
-                                        .stroke(.white.opacity(0.2), lineWidth: 3.5)
-                                        .padding(4)
-                                    Circle()
-                                        .trim(from: 0, to: SharedStore.dayProgress(for: Date()))
-                                        .stroke(.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                                        .rotationEffect(.degrees(-90))
-                                        .padding(4)
+                    CyberCard(accent: CyberPalette.violet) {
+                        VStack(spacing: 12) {
+                            HStack(spacing: 12) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.86))
+                                    lockRectangularPreview
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 8)
                                 }
-                                activeArtwork
-                                    .foregroundStyle(.white)
-                                    .padding(16)
-                                    .scaleEffect(config.scale)
-                            }
-                            .frame(width: 82, height: 82)
-                            .clipped()
-                        }
+                                .frame(height: 82)
+                                .clipped()
 
-                        homeMediumPreview
-                            .frame(height: 112)
-                            .clipShape(RoundedRectangle(cornerRadius: 20))
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                }
-
-                Section("1. Chọn hoặc tự vẽ hình") {
-                    Picker("Nguồn hình", selection: $config.artSource) {
-                        ForEach(ArtSource.allCases) { source in
-                            Text(source.rawValue).tag(source)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-
-                    switch config.artSource {
-                    case .preset:
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(PixelPreset.allCases) { item in
-                                    Button {
-                                        config.preset = item
-                                    } label: {
-                                        VStack(spacing: 6) {
-                                            PixelArtShape(grid: item.grid)
-                                                .fill(config.preset == item ? Color.accentColor : Color.primary)
-                                                .frame(width: 36, height: 36)
-                                            Text(item.rawValue)
-                                                .font(.caption2)
-                                                .foregroundStyle(.primary)
-                                        }
-                                        .frame(width: 68, height: 72)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 12)
-                                                .fill(config.preset == item ? Color.accentColor.opacity(0.22) : Color.white.opacity(0.08))
-                                        )
+                                ZStack {
+                                    Circle().fill(Color.black.opacity(0.86))
+                                    if config.showCircularRing {
+                                        Circle().stroke(.white.opacity(0.2), lineWidth: 3.5).padding(4)
+                                        Circle()
+                                            .trim(from: 0, to: SharedStore.dayProgress(for: Date()))
+                                            .stroke(.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                                            .rotationEffect(.degrees(-90))
+                                            .padding(4)
                                     }
-                                    .buttonStyle(.plain)
+                                    activeArtwork
+                                        .foregroundStyle(.white)
+                                        .padding(16)
+                                        .scaleEffect(config.scale)
+                                }
+                                .frame(width: 82, height: 82)
+                                .clipped()
+                            }
+
+                            homeMediumPreview
+                                .frame(height: 112)
+                                .clipShape(RoundedRectangle(cornerRadius: 18))
+                        }
+                    }
+
+                    CyberSectionHeader(title: "Nguồn hình trang trí", badge: config.artSource.rawValue, accent: CyberPalette.violet)
+
+                    CyberCard(accent: CyberPalette.violet) {
+                        VStack(spacing: 12) {
+                            Picker("Nguồn hình", selection: $config.artSource) {
+                                ForEach(ArtSource.allCases) { source in
+                                    Text(source.rawValue).tag(source)
                                 }
                             }
-                            .padding(.vertical, 4)
-                        }
+                            .pickerStyle(.segmented)
 
-                        Button {
-                            config.customGrid = config.preset.grid
-                            config.artSource = .studio
-                            showStudio = true
-                        } label: {
-                            Label("Mở mẫu này trong Xưởng vẽ để sửa lại", systemImage: "pencil.and.outline")
-                        }
+                            switch config.artSource {
+                            case .preset:
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 10) {
+                                        ForEach(PixelPreset.allCases) { item in
+                                            Button {
+                                                config.preset = item
+                                            } label: {
+                                                VStack(spacing: 6) {
+                                                    PixelArtShape(grid: item.grid)
+                                                        .fill(config.preset == item ? CyberPalette.violet : Color.white)
+                                                        .frame(width: 34, height: 34)
+                                                    Text(item.rawValue)
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.white)
+                                                }
+                                                .frame(width: 68, height: 70)
+                                                .background(
+                                                    RoundedRectangle(cornerRadius: 12)
+                                                        .fill(config.preset == item ? CyberPalette.violet.opacity(0.26) : Color.white.opacity(0.07))
+                                                )
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                }
 
-                    case .studio:
-                        HStack(spacing: 14) {
-                            PixelArtShape(grid: config.customGrid)
-                                .fill(Color.primary)
-                                .frame(width: 54, height: 54)
-                                .padding(6)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.10)))
+                                Button {
+                                    config.customGrid = config.preset.grid
+                                    config.artSource = .studio
+                                    showStudio = true
+                                } label: {
+                                    Label("Chỉnh sửa mẫu này trong Xưởng vẽ 12×12", systemImage: "pencil.and.outline")
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(CyberPalette.violet)
+                                }
 
-                            Button {
-                                showStudio = true
-                            } label: {
-                                Label("Mở Xưởng vẽ Pixel 12×12", systemImage: "paintbrush.pointed.fill")
-                                    .fontWeight(.semibold)
+                            case .studio:
+                                HStack(spacing: 14) {
+                                    PixelArtShape(grid: config.customGrid)
+                                        .fill(Color.white)
+                                        .frame(width: 54, height: 54)
+                                        .padding(6)
+                                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.10)))
+
+                                    Button {
+                                        showStudio = true
+                                    } label: {
+                                        Label("Mở Xưởng vẽ Pixel 12×12", systemImage: "paintbrush.pointed.fill")
+                                            .fontWeight(.bold)
+                                            .foregroundStyle(CyberPalette.violet)
+                                    }
+                                    Spacer()
+                                }
+
+                            case .photo:
+                                PhotosPicker(selection: $pickerItem, matching: .images) {
+                                    Label(
+                                        customUIImage == nil ? "Chọn ảnh PNG tách nền" : "Đổi ảnh PNG khác",
+                                        systemImage: "photo.on.rectangle.angled"
+                                    )
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(CyberPalette.violet)
+                                }
+                                Toggle("Giữ nét Pixel (không làm mờ)", isOn: $config.isPixelSharp).tint(CyberPalette.violet)
+                                Toggle("Nét đơn sắc kính mờ", isOn: $config.isMonochrome).tint(CyberPalette.violet)
                             }
                         }
+                    }
 
-                    case .photo:
-                        PhotosPicker(selection: $pickerItem, matching: .images) {
-                            Label(
-                                customUIImage == nil ? "Chọn ảnh PNG tách nền" : "Đổi ảnh PNG khác",
-                                systemImage: "photo.on.rectangle.angled"
-                            )
+                    CyberSectionHeader(title: "Bố cục & Giao diện", badge: config.homeTheme.rawValue, accent: CyberPalette.violet)
+
+                    CyberCard(accent: CyberPalette.violet) {
+                        VStack(spacing: 12) {
+                            Picker("Kiểu bố cục", selection: $config.layoutMode) {
+                                ForEach(WidgetLayoutMode.allCases) { mode in
+                                    Text(mode.rawValue).tag(mode)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+
+                            HStack {
+                                Text("Màu Màn hình chính").font(.subheadline)
+                                Spacer()
+                                Picker("", selection: $config.homeTheme) {
+                                    ForEach(HomeTheme.allCases) { theme in
+                                        Text(theme.rawValue).tag(theme)
+                                    }
+                                }
+                                .tint(CyberPalette.violet)
+                            }
+
+                            if config.layoutMode != .fullArt {
+                                TextField("Tiêu đề (ví dụ: RIO)", text: $config.titleText)
+                                    .padding(10)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.07)))
+                                Toggle("Tự đổi lời nhắn theo khung giờ", isOn: $config.autoTimeMood).tint(CyberPalette.violet)
+                                if !config.autoTimeMood {
+                                    TextField("Lời nhắn tùy chỉnh", text: $config.subtitleText)
+                                        .padding(10)
+                                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.07)))
+                                }
+                            }
+
+                            if config.layoutMode == .hud {
+                                Toggle("Đếm ngược ngày thay vì % ngày", isOn: $config.useCountdown).tint(CyberPalette.violet)
+                                if config.useCountdown {
+                                    DatePicker("Ngày đích", selection: $config.targetDate, displayedComponents: .date)
+                                }
+                            }
+
+                            Toggle("Vòng tiến độ ở ô tròn", isOn: $config.showCircularRing).tint(CyberPalette.violet)
+                            Toggle("Khung nền kính mờ (Màn khóa)", isOn: $config.showGlassFrame).tint(CyberPalette.violet)
+
+                            VStack(alignment: .leading) {
+                                Text("Độ phóng to hình: \(Int(config.scale * 100))%").font(.caption)
+                                Slider(value: $config.scale, in: 0.65...1.35, step: 0.05).tint(CyberPalette.violet)
+                            }
                         }
-                        Toggle("Giữ nét Pixel (không làm mờ)", isOn: $config.isPixelSharp)
-                        Toggle("Nét đơn sắc kính mờ", isOn: $config.isMonochrome)
-                    }
-                }
-                .listRowBackground(Color.black.opacity(0.52))
-
-                Section("2. Bố cục & Màu sắc") {
-                    Picker("Kiểu bố cục", selection: $config.layoutMode) {
-                        ForEach(WidgetLayoutMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-
-                    Picker("Màu Màn hình chính", selection: $config.homeTheme) {
-                        ForEach(HomeTheme.allCases) { theme in
-                            Text(theme.rawValue).tag(theme)
-                        }
                     }
 
-                    if config.layoutMode != .fullArt {
-                        TextField("Tiêu đề (ví dụ: RIO)", text: $config.titleText)
-                        Toggle("Tự đổi lời nhắn theo khung giờ", isOn: $config.autoTimeMood)
-                        if !config.autoTimeMood {
-                            TextField("Lời nhắn tùy chỉnh", text: $config.subtitleText)
-                        }
-                    }
-
-                    if config.layoutMode == .hud {
-                        Toggle("Đếm ngược ngày thay vì % ngày", isOn: $config.useCountdown)
-                        if config.useCountdown {
-                            DatePicker("Ngày đích", selection: $config.targetDate, displayedComponents: .date)
-                        }
-                    }
-
-                    Toggle("Hiện vòng tiến độ ở ô tròn", isOn: $config.showCircularRing)
-                    Toggle("Thêm khung nền kính mờ (Màn khóa)", isOn: $config.showGlassFrame)
-
-                    VStack(alignment: .leading) {
-                        Text("Độ phóng to hình: \(Int(config.scale * 100))%")
-                            .font(.subheadline)
-                        Slider(value: $config.scale, in: 0.65...1.35, step: 0.05)
-                    }
-                }
-                .listRowBackground(Color.black.opacity(0.52))
-
-                Section {
                     Button(action: applyToWidget) {
-                        HStack {
-                            Spacer()
-                            Label("Áp dụng lên Tiện ích ngay", systemImage: "sparkles")
-                                .fontWeight(.bold)
-                            Spacer()
-                        }
+                        Label("Áp dụng lên Tiện ích ngay", systemImage: "sparkles")
                     }
-                } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let group = resolvedGroup {
-                            Label("Đã kết nối đồng bộ RIO Widget (\(group))", systemImage: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                        } else {
-                            Label("Chưa bật App Group — nhấn giữ tiện ích → Sửa tiện ích.", systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                        }
-                        if !lastSyncText.isEmpty {
-                            Text(lastSyncText).foregroundStyle(.secondary)
-                        }
-                        Text("Tác giả: RIO (@Rioysl)").foregroundStyle(.secondary)
+                    .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.violet))
+
+                    if !lastSyncText.isEmpty {
+                        Text(lastSyncText)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(CyberPalette.neonGreen)
                     }
-                    .font(.caption)
+
+                    Text("RIO Lock • Created by RIO (@Rioysl)")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.45))
                 }
-                .listRowBackground(Color.black.opacity(0.52))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
-            .scrollContentBackground(.hidden)
-            .background(Color.clear)
             .navigationTitle("Tiện ích RIO")
+            .navigationBarTitleDisplayMode(.inline)
             .onAppear(perform: loadSavedState)
             .sheet(isPresented: $showStudio) {
                 PixelStudioSheet(grid: $config.customGrid)
@@ -871,60 +1172,40 @@ struct ContentView: View {
         Group {
             switch config.layoutMode {
             case .fullArt:
-                activeArtwork
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .scaleEffect(config.scale)
+                activeArtwork.frame(maxWidth: .infinity, maxHeight: .infinity).scaleEffect(config.scale)
             case .hud:
                 HStack(spacing: 10) {
-                    activeArtwork
-                        .frame(width: 42, height: 42)
-                        .scaleEffect(config.scale)
+                    activeArtwork.frame(width: 42, height: 42).scaleEffect(config.scale)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(config.titleText.isEmpty ? "RIO" : config.titleText)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .lineLimit(1)
+                            .font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1)
                         if config.useCountdown {
                             let days = SharedStore.daysRemaining(until: config.targetDate, from: now)
                             Text(days >= 0 ? "Còn \(days) ngày nữa" : "Đã qua \(-days) ngày")
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .lineLimit(1)
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced)).lineLimit(1)
                         } else {
                             Text("\(SharedStore.asciiBar(progress: progress)) \(Int(progress * 100))%")
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .lineLimit(1)
+                                .font(.system(size: 10, weight: .medium, design: .monospaced)).lineLimit(1)
                         }
-                        Text(sub)
-                            .font(.system(size: 11, design: .rounded))
-                            .opacity(0.85)
-                            .lineLimit(1)
+                        Text(sub).font(.system(size: 11, design: .rounded)).opacity(0.85).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
             case .quote:
                 HStack(spacing: 10) {
-                    activeArtwork
-                        .frame(width: 46, height: 46)
-                        .scaleEffect(config.scale)
+                    activeArtwork.frame(width: 46, height: 46).scaleEffect(config.scale)
                     VStack(alignment: .leading, spacing: 2) {
                         if !config.titleText.isEmpty {
-                            Text(config.titleText)
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
-                                .lineLimit(1)
+                            Text(config.titleText).font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1)
                         }
-                        Text(sub.isEmpty ? "@Rioysl" : sub)
-                            .font(.system(size: 12, design: .rounded))
-                            .opacity(0.9)
-                            .lineLimit(2)
+                        Text(sub.isEmpty ? "@Rioysl" : sub).font(.system(size: 12, design: .rounded)).opacity(0.9).lineLimit(2)
                     }
                     Spacer(minLength: 0)
                 }
             }
         }
         .padding(config.showGlassFrame ? 6 : 0)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(config.showGlassFrame ? Color.white.opacity(0.14) : Color.clear)
-        )
+        .background(RoundedRectangle(cornerRadius: 12).fill(config.showGlassFrame ? Color.white.opacity(0.14) : Color.clear))
     }
 
     @ViewBuilder
@@ -950,23 +1231,18 @@ struct ContentView: View {
     private func loadSavedState() {
         resolvedGroup = SharedStore.resolvedAppGroupID
         config = SharedStore.loadConfig()
-        if config.titleText == "PIXEL LOCK" {
-            config.titleText = "RIO"
-        }
+        if config.titleText == "PIXEL LOCK" { config.titleText = "RIO" }
         customUIImage = SharedStore.loadImage()
     }
 
     private func applyToWidget() {
         SharedStore.saveConfig(config)
-        if let img = customUIImage {
-            SharedStore.saveImage(img)
-        }
+        if let img = customUIImage { SharedStore.saveImage(img) }
         WidgetCenter.shared.reloadTimelines(ofKind: "PixelLockWidget")
         WidgetCenter.shared.reloadAllTimelines()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-
         let timeStr = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-        lastSyncText = "Đã đồng bộ RIO Widget lúc \(timeStr)."
+        lastSyncText = "✓ Đã đồng bộ RIO Widget lúc \(timeStr)."
     }
 }
 
@@ -994,9 +1270,7 @@ struct PixelStudioSheet: View {
                     let cell = side / CGFloat(gridSize)
 
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14)
-                            .fill(Color.black.opacity(0.92))
-
+                        RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.92))
                         VStack(spacing: 0) {
                             ForEach(0..<gridSize, id: \.self) { r in
                                 HStack(spacing: 0) {
@@ -1015,17 +1289,12 @@ struct PixelStudioSheet: View {
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
-                                if !hasSavedStroke {
-                                    pushHistory()
-                                    hasSavedStroke = true
-                                }
+                                if !hasSavedStroke { pushHistory(); hasSavedStroke = true }
                                 let col = Int(value.location.x / cell)
                                 let row = Int(value.location.y / cell)
                                 paint(row: row, col: col)
                             }
-                            .onEnded { _ in
-                                hasSavedStroke = false
-                            }
+                            .onEnded { _ in hasSavedStroke = false }
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -1040,20 +1309,13 @@ struct PixelStudioSheet: View {
                 .padding(.horizontal, 16)
 
                 HStack(spacing: 10) {
-                    Button("Hoàn tác") {
-                        if let previous = history.popLast() { matrix = previous }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(history.isEmpty)
-
+                    Button("Hoàn tác") { if let prev = history.popLast() { matrix = prev } }
+                        .buttonStyle(.bordered).disabled(history.isEmpty)
                     Button("Đảo nét") {
                         pushHistory()
-                        for r in 0..<gridSize {
-                            for c in 0..<gridSize { matrix[r][c].toggle() }
-                        }
+                        for r in 0..<gridSize { for c in 0..<gridSize { matrix[r][c].toggle() } }
                     }
                     .buttonStyle(.bordered)
-
                     Button("Xóa hết", role: .destructive) {
                         pushHistory()
                         matrix = Array(repeating: Array(repeating: false, count: gridSize), count: gridSize)
@@ -1093,7 +1355,7 @@ struct PixelStudioSheet: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 12).fill(active ? Color.accentColor : Color.secondary.opacity(0.15)))
+            .background(RoundedRectangle(cornerRadius: 12).fill(active ? CyberPalette.violet : Color.secondary.opacity(0.15)))
             .foregroundStyle(active ? .white : .primary)
         }
         .buttonStyle(.plain)
