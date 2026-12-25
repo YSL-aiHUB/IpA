@@ -29,10 +29,14 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
-      - name: Package IPA
+      - name: Package IPA with App Group Entitlements
         run: |
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/PixelLockPro.app Payload/
+          codesign --force --sign - --entitlements Widget/PixelLockWidget.entitlements Payload/PixelLockPro.app/PlugIns/PixelLockWidget.appex
+          codesign --force --sign - --entitlements App/PixelLockPro.entitlements Payload/PixelLockPro.app
+          codesign -d --entitlements :- Payload/PixelLockPro.app || true
+          codesign -d --entitlements :- Payload/PixelLockPro.app/PlugIns/PixelLockWidget.appex || true
           zip -r PixelLockPro.ipa Payload
 
       - name: Upload IPA Artifact
