@@ -87,7 +87,6 @@ struct LiveStudioView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    // Header thương hiệu RIO • @Rioysl
                     CyberCard(accent: eyeCombo.glowColor) {
                         HStack(spacing: 12) {
                             ZStack {
@@ -99,7 +98,7 @@ struct LiveStudioView: View {
                                     .foregroundStyle(.white)
                             }
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("RIO OS v5.0")
+                                Text("RIO OS v5.1")
                                     .font(.system(size: 17, weight: .black, design: .rounded))
                                 Text("Engineered by RIO • @Rioysl")
                                     .font(.system(size: 11, design: .monospaced))
@@ -115,7 +114,6 @@ struct LiveStudioView: View {
                         }
                     }
 
-                    // Dynamic Island Preview + Sân khấu Song Nhãn cảm ứng
                     CyberSectionHeader(title: "Dynamic Island & Song Nhãn", badge: "120FPS", accent: eyeCombo.glowColor)
 
                     CyberCard(accent: eyeCombo.glowColor, padding: 12) {
@@ -188,7 +186,6 @@ struct LiveStudioView: View {
                         }
                     }
 
-                    // Chọn mắt & biểu cảm
                     CyberSectionHeader(title: "Bộ mắt & Biểu cảm", badge: eyeCombo.rawValue, accent: eyeCombo.glowColor)
 
                     CyberCard(accent: eyeCombo.glowColor) {
@@ -257,14 +254,12 @@ struct LiveStudioView: View {
                         }
                     }
 
-                    // Cài đặt Live Activity
                     CyberSectionHeader(title: "Cấu hình Dynamic & Ảnh màu", badge: "LIVE KIT", accent: eyeCombo.glowColor)
 
                     CyberCard(accent: eyeCombo.glowColor) {
                         VStack(spacing: 12) {
                             HStack {
-                                Text("Dynamic thu gọn")
-                                    .font(.subheadline)
+                                Text("Dynamic thu gọn").font(.subheadline)
                                 Spacer()
                                 Picker("", selection: $compactMode) {
                                     ForEach(IslandCompactMode.allCases) { mode in
@@ -277,8 +272,7 @@ struct LiveStudioView: View {
                             Divider().overlay(Color.white.opacity(0.1))
 
                             HStack {
-                                Text("Tông màu thẻ Live")
-                                    .font(.subheadline)
+                                Text("Tông màu thẻ Live").font(.subheadline)
                                 Spacer()
                                 Picker("", selection: $theme) {
                                     ForEach(LiveThemeStyle.allCases) { item in
@@ -323,7 +317,6 @@ struct LiveStudioView: View {
                         }
                     }
 
-                    // Nút kích hoạt
                     VStack(spacing: 10) {
                         Button(action: startOrUpdateEyeActivity) {
                             Label("Bật / Cập nhật Song Nhãn lên Island", systemImage: "bolt.fill")
@@ -496,7 +489,7 @@ struct LiveStudioView: View {
     }
 }
 
-// MARK: - Tab 2: Spotify Live Lyric (External Safari/Spotify Auth + Chẩn đoán trực tiếp)
+// MARK: - Tab 2: Spotify Live Lyric v5.1 (Hiển thị tài khoản thực + Chẩn đoán 3 bước + Copy Log)
 
 struct SpotifyLyricsView: View {
     @ObservedObject private var spotify = SpotifyLyricsManager.shared
@@ -505,10 +498,14 @@ struct SpotifyLyricsView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    CyberSectionHeader(title: "Dynamic Lyric Preview", badge: spotify.isAuthorized ? "CONNECTED" : "OFFLINE", accent: CyberPalette.neonGreen)
+                    CyberSectionHeader(
+                        title: "Dynamic Lyric Preview",
+                        badge: spotify.isAuthorized ? spotify.accountProduct : "OFFLINE",
+                        accent: CyberPalette.neonGreen
+                    )
 
                     CyberCard(accent: CyberPalette.neonGreen) {
-                        VStack(spacing: 14) {
+                        VStack(spacing: 12) {
                             HStack(spacing: 8) {
                                 if let img = spotify.coverImage {
                                     Image(uiImage: img)
@@ -538,7 +535,7 @@ struct SpotifyLyricsView: View {
                                     Image(uiImage: img)
                                         .resizable()
                                         .scaledToFill()
-                                        .frame(width: 62, height: 62)
+                                        .frame(width: 60, height: 60)
                                         .clipShape(RoundedRectangle(cornerRadius: 14))
                                 } else {
                                     ZStack {
@@ -547,7 +544,7 @@ struct SpotifyLyricsView: View {
                                             .font(.title2)
                                             .foregroundStyle(CyberPalette.neonGreen)
                                     }
-                                    .frame(width: 62, height: 62)
+                                    .frame(width: 60, height: 60)
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(spotify.trackTitle)
@@ -567,6 +564,22 @@ struct SpotifyLyricsView: View {
                             }
                             .padding(12)
                             .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.75)))
+
+                            // Thẻ kiểm tra tài khoản đang đăng nhập Safari
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.crop.circle.badge.checkmark")
+                                    .foregroundStyle(spotify.isAuthorized ? CyberPalette.neonGreen : .orange)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("Nick Spotify: \(spotify.accountName)")
+                                        .font(.caption.bold())
+                                    Text("Email: \(spotify.accountEmail)")
+                                        .font(.system(size: 11, design: .monospaced))
+                                        .foregroundStyle(.white.opacity(0.75))
+                                }
+                                Spacer()
+                            }
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
                         }
                     }
 
@@ -574,7 +587,7 @@ struct SpotifyLyricsView: View {
 
                     CyberCard(accent: CyberPalette.neonGreen) {
                         VStack(spacing: 12) {
-                            TextField("Dán Spotify Client ID tại đây", text: $spotify.clientID)
+                            TextField("Dán Spotify Client ID (32 ký tự)", text: $spotify.clientID)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .font(.system(size: 13, design: .monospaced))
@@ -585,7 +598,7 @@ struct SpotifyLyricsView: View {
                                 spotify.authorizeExternally()
                             } label: {
                                 Label(
-                                    spotify.isAuthorized ? "Ủy quyền lại qua Safari / Spotify" : "Ủy quyền qua Safari / Spotify",
+                                    spotify.isAuthorized ? "Xóa phiên cũ & Ủy quyền lại qua Safari" : "Ủy quyền qua Safari / Spotify",
                                     systemImage: "arrow.up.forward.app.fill"
                                 )
                             }
@@ -604,6 +617,18 @@ struct SpotifyLyricsView: View {
 
                             HStack(spacing: 8) {
                                 Button {
+                                    Task { await spotify.runFullDiagnostic() }
+                                } label: {
+                                    Label("Chẩn đoán", systemImage: "stethoscope")
+                                        .font(.caption.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(RoundedRectangle(cornerRadius: 12).fill(CyberPalette.cyan.opacity(0.22)))
+                                        .foregroundStyle(CyberPalette.cyan)
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
                                     spotify.openSpotifyApp()
                                 } label: {
                                     Label("Mở Spotify", systemImage: "play.circle.fill")
@@ -616,9 +641,9 @@ struct SpotifyLyricsView: View {
                                 .buttonStyle(.plain)
 
                                 Button {
-                                    Task { await spotify.fetchCurrentlyPlaying() }
+                                    spotify.startDemoLyric()
                                 } label: {
-                                    Label("Quét bài ngay", systemImage: "arrow.clockwise")
+                                    Label("Test Demo", systemImage: "sparkles")
                                         .font(.caption.bold())
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 10)
@@ -626,22 +651,10 @@ struct SpotifyLyricsView: View {
                                         .foregroundStyle(.white)
                                 }
                                 .buttonStyle(.plain)
-
-                                Button {
-                                    spotify.startDemoLyric()
-                                } label: {
-                                    Label("Test Demo", systemImage: "sparkles")
-                                        .font(.caption.bold())
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
-                                        .background(RoundedRectangle(cornerRadius: 12).fill(CyberPalette.cyan.opacity(0.20)))
-                                        .foregroundStyle(CyberPalette.cyan)
-                                }
-                                .buttonStyle(.plain)
                             }
 
                             if spotify.isAuthorized {
-                                Button("Ngắt kết nối tài khoản Spotify") {
+                                Button("Ngắt kết nối & Xóa token") {
                                     spotify.disconnectSpotify()
                                 }
                                 .font(.caption.bold())
@@ -651,21 +664,35 @@ struct SpotifyLyricsView: View {
                         }
                     }
 
-                    // Console chẩn đoán Spotify thực tế
-                    CyberSectionHeader(title: "Nhật ký chẩn đoán Spotify", badge: "DEBUG LOG", accent: CyberPalette.cyan)
+                    CyberSectionHeader(title: "Nhật ký lỗi gốc từ Spotify", badge: "RAW LOG", accent: CyberPalette.cyan)
 
                     CyberCard(accent: CyberPalette.cyan) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Redirect URI bắt buộc trên Dashboard: riolock://spotify-callback")
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundStyle(CyberPalette.cyan)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("URI: riolock://spotify-callback")
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(CyberPalette.cyan)
+                                Spacer()
+                                Button {
+                                    spotify.copyLogsToClipboard()
+                                } label: {
+                                    Label("Copy Log", systemImage: "doc.on.doc")
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(Capsule().fill(CyberPalette.cyan.opacity(0.2)))
+                                        .foregroundStyle(CyberPalette.cyan)
+                                }
+                                .buttonStyle(.plain)
+                            }
 
                             Divider().overlay(Color.white.opacity(0.1))
 
-                            ForEach(Array(spotify.debugLogs.prefix(6).enumerated()), id: \.offset) { _, line in
+                            ForEach(Array(spotify.debugLogs.prefix(8).enumerated()), id: \.offset) { _, line in
                                 Text(line)
                                     .font(.system(size: 11, design: .monospaced))
-                                    .foregroundStyle(.white.opacity(0.82))
+                                    .foregroundStyle(line.contains("❌") || line.contains("403") ? CyberPalette.crimson : .white.opacity(0.85))
+                                    .textSelection(.enabled)
                             }
                         }
                     }
@@ -679,7 +706,7 @@ struct SpotifyLyricsView: View {
     }
 }
 
-// MARK: - Tab 3: RIO Core (Xử lý hệ thống sâu + Trình chạy Code JavaScriptCore)
+// MARK: - Tab 3: RIO Core
 
 struct SystemCoreView: View {
     @ObservedObject private var core = SystemCoreManager.shared
@@ -692,7 +719,6 @@ struct SystemCoreView: View {
                 VStack(spacing: 16) {
                     CyberSectionHeader(title: "Giám sát phần cứng iOS", badge: "REALTIME", accent: CyberPalette.cyan)
 
-                    // Lưới 2x2 chỉ số sâu
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         metricTile(
                             title: "BỘ NHỚ RAM",
@@ -724,33 +750,29 @@ struct SystemCoreView: View {
                         )
                     }
 
-                    // Công cụ xử lý hệ thống
                     CyberCard(accent: CyberPalette.cyan) {
-                        VStack(spacing: 10) {
-                            HStack(spacing: 10) {
-                                Button {
-                                    core.flushSystemCache()
-                                } label: {
-                                    Label("Dọn Cache & Nạp Widget", systemImage: "bolt.shield.fill")
-                                }
-                                .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.cyan))
-
-                                Button {
-                                    core.refreshMetrics()
-                                    UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-                                } label: {
-                                    Image(systemName: "arrow.triangle.2.circlepath")
-                                        .font(.headline)
-                                        .foregroundStyle(.white)
-                                        .frame(width: 48, height: 46)
-                                        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.12)))
-                                }
-                                .buttonStyle(.plain)
+                        HStack(spacing: 10) {
+                            Button {
+                                core.flushSystemCache()
+                            } label: {
+                                Label("Dọn Cache & Nạp Widget", systemImage: "bolt.shield.fill")
                             }
+                            .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.cyan))
+
+                            Button {
+                                core.refreshMetrics()
+                                UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                            } label: {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.headline)
+                                    .foregroundStyle(.white)
+                                    .frame(width: 48, height: 46)
+                                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.12)))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
 
-                    // Trình chạy Code JavaScript & CLI Terminal
                     CyberSectionHeader(title: "RIO Code Runner & Terminal", badge: "JSC ENGINE", accent: CyberPalette.neonGreen)
 
                     CyberCard(accent: CyberPalette.neonGreen) {
@@ -817,7 +839,6 @@ struct SystemCoreView: View {
                                 .foregroundStyle(CyberPalette.cyan)
                             }
 
-                            // Cửa sổ kết quả Terminal
                             VStack(alignment: .leading, spacing: 4) {
                                 ForEach(Array(core.terminalOutput.suffix(10).enumerated()), id: \.offset) { _, line in
                                     Text(line)
@@ -831,7 +852,7 @@ struct SystemCoreView: View {
                         }
                     }
 
-                    Text("RIO OS v5.0 • Core System by RIO (@Rioysl)")
+                    Text("RIO OS v5.1 • Core System by RIO (@Rioysl)")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.45))
                         .padding(.bottom, 8)
