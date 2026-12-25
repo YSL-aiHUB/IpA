@@ -1,6 +1,6 @@
 name: PixelLockPro
 options:
-  bundleIdPrefix: com.pixellock
+  bundleIdPrefix: com.rio
   deploymentTarget:
     iOS: "17.0"
 
@@ -15,18 +15,28 @@ targets:
     sources:
       - App
       - Shared
+      - path: Resources
+        optional: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pixellock.pro
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: PixelLock Pro
-        CFBundleShortVersionString: "3.0"
-        CFBundleVersion: "3"
+        CFBundleDisplayName: RIO Lock
+        CFBundleShortVersionString: "4.0"
+        CFBundleVersion: "4"
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         UILaunchScreen: {}
+        UIBackgroundModes:
+          - audio
+        LSApplicationQueriesSchemes:
+          - spotify
+        CFBundleURLTypes:
+          - CFBundleURLName: com.rio.lock.spotify
+            CFBundleURLSchemes:
+              - riolock
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     entitlements:
@@ -50,9 +60,9 @@ targets:
     info:
       path: Widget/Info.plist
       properties:
-        CFBundleDisplayName: PixelLockWidget
-        CFBundleShortVersionString: "3.0"
-        CFBundleVersion: "3"
+        CFBundleDisplayName: RIO Widget
+        CFBundleShortVersionString: "4.0"
+        CFBundleVersion: "4"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
