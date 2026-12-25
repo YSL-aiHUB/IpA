@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 import WidgetKit
 import ActivityKit
+import Combine
 import UIKit
 
 @main
@@ -16,7 +17,7 @@ struct PixelLockProApp: App {
 
                 LiveStudioView()
                     .tabItem {
-                        Label("Dynamic & Live", systemImage: "eye.fill")
+                        Label("Mắt 3D & Live", systemImage: "eye.fill")
                     }
             }
         }
@@ -24,14 +25,19 @@ struct PixelLockProApp: App {
 }
 
 struct LiveStudioView: View {
-    @State private var selectedEffect: DynamicEffectStyle = .sharingan
-    @State private var stage: Int = 2
-    @State private var rotationSteps: Int = 0
-    @State private var pulseToggle: Bool = false
+    @State private var irisStyle: EyeIrisStyle = .amber
+    @State private var mood: EyeMood = .normal
+    @State private var gazeX: Double = 0.0
+    @State private var gazeY: Double = 0.0
+    @State private var blinkAmount: Double = 0.0
+    @State private var stepCounter: Int = 0
+    @State private var autoLifePreview: Bool = true
+    @State private var syncAutoLifeToIsland: Bool = false
+
     @State private var compactMode: IslandCompactMode = .dualEyes
-    @State private var theme: LiveThemeStyle = .crimson
-    @State private var titleText: String = "UCHIHA MODE"
-    @State private var subtitleText: String = "Chạm mắt để thức tỉnh Mangekyou"
+    @State private var theme: LiveThemeStyle = .obsidian
+    @State private var titleText: String = "LIVING EYE 3D"
+    @State private var subtitleText: String = "Chạm Dynamic Island để chớp & liếc"
     @State private var showSecondsClock: Bool = true
     @State private var showColorPhoto: Bool = false
 
@@ -39,31 +45,37 @@ struct LiveStudioView: View {
     @State private var livePhoto: UIImage?
     @State private var statusMessage: String = ""
 
+    private let autoLifeTimer = Timer.publish(every: 2.3, on: .main, in: .common).autoconnect()
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("Xem trước Dynamic Island & Màn hình khóa") {
+                Section("Phòng thử Mắt 3D (di ngón tay để mắt liếc theo)") {
                     VStack(spacing: 14) {
                         // Mô phỏng viên thuốc Dynamic Island
                         HStack(spacing: 10) {
-                            DynamicEffectView(
-                                effect: selectedEffect,
-                                stage: stage,
-                                rotationSteps: rotationSteps,
-                                pulseToggle: pulseToggle
+                            RealisticEye3DView(
+                                irisStyle: irisStyle,
+                                mood: mood,
+                                gazeX: gazeX,
+                                gazeY: gazeY,
+                                blinkAmount: blinkAmount,
+                                isRightEye: false
                             )
-                            .frame(width: 24, height: 24)
+                            .frame(width: 30, height: 22)
 
                             Spacer()
 
                             if compactMode == .dualEyes {
-                                DynamicEffectView(
-                                    effect: selectedEffect,
-                                    stage: stage,
-                                    rotationSteps: rotationSteps,
-                                    pulseToggle: pulseToggle
+                                RealisticEye3DView(
+                                    irisStyle: irisStyle,
+                                    mood: mood,
+                                    gazeX: gazeX,
+                                    gazeY: gazeY,
+                                    blinkAmount: blinkAmount,
+                                    isRightEye: true
                                 )
-                                .frame(width: 24, height: 24)
+                                .frame(width: 30, height: 22)
                             } else {
                                 let range = SharedStore.todayClockRange()
                                 Text(timerInterval: range.start...range.end, pauseTime: nil, countsDown: false, showsHours: true)
@@ -73,52 +85,103 @@ struct LiveStudioView: View {
                             }
                         }
                         .padding(.horizontal, 12)
-                        .frame(width: 170, height: 36)
+                        .frame(width: 176, height: 38)
                         .background(Capsule().fill(Color.black))
                         .overlay(Capsule().stroke(theme.highlightColor.opacity(0.45), lineWidth: 1))
-                        .onTapGesture {
-                            withAnimation(.spring(response: 0.45, dampingFraction: 0.65)) {
-                                stage = (stage + 1) % 4
-                                rotationSteps += 1
-                                pulseToggle.toggle()
-                            }
-                        }
 
-                        // Mô phỏng thẻ Live Activity ở đáy Màn hình khóa
-                        liveCardPreview
-                            .clipShape(RoundedRectangle(cornerRadius: 22))
+                        // Sân khấu Mắt 3D cỡ lớn có cảm ứng theo dõi ngón tay
+                        GeometryReader { geo in
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 22)
+                                    .fill(
+                                        RadialGradient(
+                                            colors: [theme.backgroundTint.opacity(0.95), Color.black],
+                                            center: .center,
+                                            startRadius: 10,
+                                            endRadius: 180
+                                        )
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 22)
+                                            .stroke(theme.highlightColor.opacity(0.28), lineWidth: 1)
+                                    )
+
+                                HStack(spacing: 22) {
+                                    RealisticEye3DView(
+                                        irisStyle: irisStyle,
+                                        mood: mood,
+                                        gazeX: gazeX,
+                                        gazeY: gazeY,
+                                        blinkAmount: blinkAmount,
+                                        isRightEye: false
+                                    )
+                                    .frame(width: 106, height: 78)
+
+                                    RealisticEye3DView(
+                                        irisStyle: irisStyle,
+                                        mood: mood,
+                                        gazeX: gazeX,
+                                        gazeY: gazeY,
+                                        blinkAmount: blinkAmount,
+                                        isRightEye: true
+                                    )
+                                    .frame(width: 106, height: 78)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onChanged { value in
+                                        let nx = ((value.location.x / max(geo.size.width, 1)) - 0.5) * 2.2
+                                        let ny = ((value.location.y / max(geo.size.height, 1)) - 0.5) * 2.2
+                                        gazeX = min(max(nx, -1.0), 1.0)
+                                        gazeY = min(max(ny, -1.0), 1.0)
+                                    }
+                                    .onEnded { _ in
+                                        updateRunningActivity()
+                                    }
+                            )
+                        }
+                        .frame(height: 124)
+
+                        // Nút bấm nhanh hướng nhìn & chớp mắt
+                        HStack(spacing: 8) {
+                            quickGazeButton("Trái", icon: "arrow.left") { setGaze(-0.88, 0.0) }
+                            quickGazeButton("Lên", icon: "arrow.up") { setGaze(0.0, -0.80) }
+                            quickGazeButton("Chớp", icon: "eye.slash") { performBlinkAndGlance(randomMove: false) }
+                            quickGazeButton("Xuống", icon: "arrow.down") { setGaze(0.0, 0.74) }
+                            quickGazeButton("Phải", icon: "arrow.right") { setGaze(0.88, 0.0) }
+                        }
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 }
 
-                Section("1. Hiệu ứng Dynamic Island") {
+                Section("1. Kiểu mống mắt & Biểu cảm 3D") {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(DynamicEffectStyle.allCases) { item in
+                            ForEach(EyeIrisStyle.allCases) { item in
                                 Button {
-                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-                                        selectedEffect = item
-                                        rotationSteps += 1
-                                        pulseToggle.toggle()
-                                    }
+                                    irisStyle = item
+                                    performBlinkAndGlance(randomMove: false)
                                 } label: {
                                     VStack(spacing: 6) {
-                                        DynamicEffectView(
-                                            effect: item,
-                                            stage: stage,
-                                            rotationSteps: rotationSteps,
-                                            pulseToggle: pulseToggle
+                                        RealisticEye3DView(
+                                            irisStyle: item,
+                                            mood: .normal,
+                                            gazeX: 0,
+                                            gazeY: 0,
+                                            blinkAmount: 0
                                         )
-                                        .frame(width: 42, height: 42)
+                                        .frame(width: 52, height: 38)
                                         Text(item.rawValue)
                                             .font(.caption2)
                                             .foregroundStyle(.primary)
                                     }
-                                    .frame(width: 78, height: 82)
+                                    .frame(width: 78, height: 74)
                                     .background(
                                         RoundedRectangle(cornerRadius: 14)
-                                            .fill(selectedEffect == item ? item.accentColor.opacity(0.20) : Color.secondary.opacity(0.10))
+                                            .fill(irisStyle == item ? item.midColor.opacity(0.22) : Color.secondary.opacity(0.10))
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -127,6 +190,34 @@ struct LiveStudioView: View {
                         .padding(.vertical, 4)
                     }
 
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(EyeMood.allCases) { item in
+                                Button {
+                                    mood = item
+                                    updateRunningActivity()
+                                } label: {
+                                    Label(item.rawValue, systemImage: item.icon)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 7)
+                                        .background(
+                                            Capsule()
+                                                .fill(mood == item ? Color.accentColor : Color.secondary.opacity(0.14))
+                                        )
+                                        .foregroundStyle(mood == item ? .white : .primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    Toggle("Tự chớp & liếc tự nhiên trong app", isOn: $autoLifePreview)
+                    Toggle("Đẩy nhịp tự sống lên Island (khi mở app)", isOn: $syncAutoLifeToIsland)
+                }
+
+                Section("2. Dynamic Island, Ảnh màu & Đồng hồ giây") {
                     Picker("Kiểu Dynamic Island thu gọn", selection: $compactMode) {
                         ForEach(IslandCompactMode.allCases) { mode in
                             Text(mode.rawValue).tag(mode)
@@ -139,21 +230,8 @@ struct LiveStudioView: View {
                         }
                     }
 
-                    Button {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.65)) {
-                            stage = (stage + 1) % 4
-                            rotationSteps += 1
-                            pulseToggle.toggle()
-                        }
-                        updateRunningActivity()
-                    } label: {
-                        Label("Thử xoay / Thức tỉnh cấp kế (\(selectedEffect.stageName(for: stage)))", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                }
-
-                Section("2. Ảnh màu & Đồng hồ đếm giây") {
                     Toggle("Hiện đồng hồ đếm giây (HH:MM:SS)", isOn: $showSecondsClock)
-                    Toggle("Gắn ảnh màu lên Live Activity", isOn: $showColorPhoto)
+                    Toggle("Gắn ảnh màu trên Màn hình khóa", isOn: $showColorPhoto)
 
                     if showColorPhoto {
                         PhotosPicker(selection: $photoPickerItem, matching: .images) {
@@ -172,7 +250,7 @@ struct LiveStudioView: View {
                     Button(action: startOrUpdateLiveActivity) {
                         HStack {
                             Spacer()
-                            Label("Bật / Cập nhật lên Dynamic Island", systemImage: "bolt.circle.fill")
+                            Label("Bật / Cập nhật Mắt 3D lên Island", systemImage: "bolt.circle.fill")
                                 .fontWeight(.bold)
                             Spacer()
                         }
@@ -199,9 +277,13 @@ struct LiveStudioView: View {
                     .font(.caption)
                 }
             }
-            .navigationTitle("Dynamic & Live")
+            .navigationTitle("Mắt 3D & Live")
             .onAppear {
                 livePhoto = SharedStore.loadLivePhoto()
+            }
+            .onReceive(autoLifeTimer) { _ in
+                guard autoLifePreview else { return }
+                performBlinkAndGlance(randomMove: true, pushToIsland: syncAutoLifeToIsland)
             }
             .onChange(of: photoPickerItem) { _, newItem in
                 Task {
@@ -218,81 +300,58 @@ struct LiveStudioView: View {
         }
     }
 
-    @ViewBuilder
-    private var liveCardPreview: some View {
-        let range = SharedStore.todayClockRange()
-        HStack(spacing: 12) {
-            if showColorPhoto, let img = livePhoto {
-                ZStack(alignment: .bottomTrailing) {
-                    Image(uiImage: img)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 64, height: 64)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(theme.highlightColor.opacity(0.75), lineWidth: 1.5)
-                        )
-                    DynamicEffectView(
-                        effect: selectedEffect,
-                        stage: stage,
-                        rotationSteps: rotationSteps,
-                        pulseToggle: pulseToggle
-                    )
-                    .frame(width: 22, height: 22)
-                    .offset(x: 4, y: 4)
-                }
-            } else {
-                DynamicEffectView(
-                    effect: selectedEffect,
-                    stage: stage,
-                    rotationSteps: rotationSteps,
-                    pulseToggle: pulseToggle
-                )
-                .frame(width: 58, height: 58)
+    private func quickGazeButton(_ label: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.bold))
+                Text(label)
+                    .font(.caption2)
             }
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(titleText.isEmpty ? selectedEffect.rawValue : titleText)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(selectedEffect.stageName(for: stage))
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(theme.highlightColor)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(theme.highlightColor.opacity(0.2)))
-                }
-
-                if showSecondsClock {
-                    Text(timerInterval: range.start...range.end, pauseTime: nil, countsDown: false, showsHours: true)
-                        .font(.system(size: 22, weight: .heavy, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                }
-
-                if !subtitleText.isEmpty {
-                    Text(subtitleText)
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.14)))
+            .foregroundStyle(.primary)
         }
-        .padding(14)
-        .background(theme.backgroundTint)
+        .buttonStyle(.plain)
+    }
+
+    private func setGaze(_ x: Double, _ y: Double) {
+        gazeX = x
+        gazeY = y
+        stepCounter += 1
+        updateRunningActivity()
+    }
+
+    private func performBlinkAndGlance(randomMove: Bool, pushToIsland: Bool = true) {
+        Task { @MainActor in
+            blinkAmount = 1.0
+            if pushToIsland {
+                updateRunningActivity()
+            }
+            try? await Task.sleep(nanoseconds: 145_000_000)
+            if randomMove {
+                let target = SharedStore.nextRandomGaze(avoiding: gazeX, currentY: gazeY)
+                gazeX = target.0
+                gazeY = target.1
+            }
+            blinkAmount = 0.0
+            stepCounter += 1
+            if pushToIsland {
+                updateRunningActivity()
+            }
+        }
     }
 
     private func currentState() -> PixelLiveAttributes.ContentState {
         let range = SharedStore.todayClockRange()
         return PixelLiveAttributes.ContentState(
-            effect: selectedEffect,
-            stage: stage,
-            rotationSteps: rotationSteps,
-            pulseToggle: pulseToggle,
+            irisStyle: irisStyle,
+            mood: mood,
+            gazeX: gazeX,
+            gazeY: gazeY,
+            blinkAmount: blinkAmount,
+            stepCounter: stepCounter,
             title: titleText,
             subtitle: subtitleText,
             showSecondsClock: showSecondsClock,
@@ -318,7 +377,7 @@ struct LiveStudioView: View {
                 }
                 await MainActor.run {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    statusMessage = "Đã cập nhật lên Dynamic Island & Màn hình khóa!"
+                    statusMessage = "Đã cập nhật Mắt 3D lên Dynamic Island & Màn hình khóa!"
                 }
             }
             return
@@ -331,7 +390,7 @@ struct LiveStudioView: View {
                 pushType: nil
             )
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-            statusMessage = "Đã bật Live Activity! Vuốt ra Màn hình chính hoặc khóa máy để xem."
+            statusMessage = "Đã bật Mắt 3D trên Dynamic Island! Nhấn giữ Dynamic Island để bấm Liếc & Đổi biểu cảm."
         } catch {
             statusMessage = "Không bật được: \(error.localizedDescription)"
         }
