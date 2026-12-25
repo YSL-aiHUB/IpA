@@ -39,7 +39,7 @@ struct PixelLiveActivityWidget: Widget {
                     if context.state.mode == .spotifyLyrics {
                         Button(intent: TriggerEyeActionIntent(action: "toggleMode")) {
                             Image(systemName: "eye.fill")
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.system(size: 14, weight: .bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 34, height: 34)
                                 .background(Circle().fill(Color.white.opacity(0.14)))
@@ -126,13 +126,46 @@ struct PixelLiveActivityWidget: Widget {
                                 .foregroundStyle(.white.opacity(0.60))
                                 .lineLimit(1)
 
-                            if context.state.isPlaying {
+                            if context.state.isPlaying && context.state.trackEnd > context.state.trackStart {
                                 ProgressView(timerInterval: context.state.trackStart...context.state.trackEnd, countsDown: false) {
                                     EmptyView()
                                 } currentValueLabel: {
                                     EmptyView()
                                 }
                                 .tint(Color(red: 0.18, green: 0.85, blue: 0.45))
+                            }
+
+                            // Hàng nút căn nhịp trực tiếp trên Dynamic Island
+                            HStack(spacing: 8) {
+                                Button(intent: TriggerLyricControlIntent(action: "rewind")) {
+                                    Label("-1s", systemImage: "gobackward")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(.white)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 5)
+                                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button(intent: TriggerLyricControlIntent(action: "playPause")) {
+                                    Image(systemName: context.state.isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(.black)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 5)
+                                        .background(Capsule().fill(Color(red: 0.25, green: 0.96, blue: 0.56)))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button(intent: TriggerLyricControlIntent(action: "forward")) {
+                                    Label("+1s", systemImage: "goforward")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(.white)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 5)
+                                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                         .padding(.horizontal, 6)
@@ -193,7 +226,7 @@ struct PixelLiveActivityWidget: Widget {
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color(red: 0.25, green: 0.96, blue: 0.56))
                         .lineLimit(1)
-                        .frame(maxWidth: 96, alignment: .trailing)
+                        .frame(maxWidth: 104, alignment: .trailing)
                 } else if context.state.compactMode == .dualEyes {
                     AnimeEyeView(
                         eyeType: context.state.eyeCombo.rightEye,
@@ -275,12 +308,12 @@ struct LockScreenSpotifyBanner: View {
     let state: PixelLiveAttributes.ContentState
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             if let img = SharedStore.loadSpotifyCover() {
                 Image(uiImage: img)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 60, height: 60)
+                    .frame(width: 58, height: 58)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
             } else {
                 ZStack {
@@ -290,11 +323,11 @@ struct LockScreenSpotifyBanner: View {
                         .font(.title2)
                         .foregroundStyle(Color(red: 0.25, green: 0.96, blue: 0.56))
                 }
-                .frame(width: 60, height: 60)
+                .frame(width: 58, height: 58)
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Text(state.trackTitle)
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.85))
@@ -309,7 +342,7 @@ struct LockScreenSpotifyBanner: View {
                 }
 
                 Text(state.currentLyric)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(Color(red: 0.28, green: 0.98, blue: 0.58))
                     .lineLimit(2)
 
@@ -318,8 +351,40 @@ struct LockScreenSpotifyBanner: View {
                     .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(1)
             }
+
+            // Cột nút căn nhịp ngay trên Màn hình khóa
+            VStack(spacing: 5) {
+                Button(intent: TriggerLyricControlIntent(action: "playPause")) {
+                    Image(systemName: state.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 34, height: 26)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color(red: 0.25, green: 0.96, blue: 0.56)))
+                }
+                .buttonStyle(.plain)
+
+                HStack(spacing: 4) {
+                    Button(intent: TriggerLyricControlIntent(action: "rewind")) {
+                        Text("-1")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.15)))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(intent: TriggerLyricControlIntent(action: "forward")) {
+                        Text("+1")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.15)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 12)
     }
 }
