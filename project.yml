@@ -22,8 +22,10 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: PixelLock Pro
-        CFBundleShortVersionString: "2.5"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "3.0"
+        CFBundleVersion: "3"
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -49,8 +51,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: PixelLockWidget
-        CFBundleShortVersionString: "2.5"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "3.0"
+        CFBundleVersion: "3"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
