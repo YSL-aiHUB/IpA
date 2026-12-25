@@ -9,6 +9,12 @@ import UIKit
 struct PixelLockProApp: App {
     @State private var selectedTab = 0
 
+    init() {
+        Task { @MainActor in
+            _ = UniversalLyricManager.shared
+        }
+    }
+
     private var currentAccent: Color {
         switch selectedTab {
         case 0: return CyberPalette.crimson
@@ -32,7 +38,7 @@ struct PixelLockProApp: App {
 
                     SpotifyLyricsView()
                         .tabItem {
-                            Label("Spotify", systemImage: "music.note.list")
+                            Label("Lyric", systemImage: "music.note.list")
                         }
                         .tag(1)
 
@@ -98,7 +104,7 @@ struct LiveStudioView: View {
                                     .foregroundStyle(.white)
                             }
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("RIO OS v5.1")
+                                Text("RIO OS v5.2")
                                     .font(.system(size: 17, weight: .black, design: .rounded))
                                 Text("Engineered by RIO • @Rioysl")
                                     .font(.system(size: 11, design: .monospaced))
@@ -407,7 +413,7 @@ struct LiveStudioView: View {
 
     private func currentState() -> PixelLiveAttributes.ContentState {
         let range = SharedStore.todayClockRange()
-        let spotify = SpotifyLyricsManager.shared
+        let uni = UniversalLyricManager.shared
         return PixelLiveAttributes.ContentState(
             mode: .animeEyes,
             eyeCombo: eyeCombo,
@@ -424,14 +430,14 @@ struct LiveStudioView: View {
             theme: theme,
             clockStart: range.start,
             clockEnd: range.end,
-            trackTitle: spotify.trackTitle,
-            artistName: spotify.artistName,
-            currentLyric: spotify.currentLyric,
-            nextLyric: spotify.nextLyric,
-            isPlaying: spotify.isPlaying,
+            trackTitle: uni.trackTitle,
+            artistName: uni.artistName,
+            currentLyric: uni.currentLyric,
+            nextLyric: uni.nextLyric,
+            isPlaying: uni.isPlaying,
             trackStart: Date(),
             trackEnd: Date().addingTimeInterval(180),
-            hasAlbumArt: (spotify.coverImage != nil)
+            hasAlbumArt: (uni.coverImage != nil)
         )
     }
 
@@ -489,219 +495,414 @@ struct LiveStudioView: View {
     }
 }
 
-// MARK: - Tab 2: Spotify Live Lyric v5.1 (Hiển thị tài khoản thực + Chẩn đoán 3 bước + Copy Log)
+// MARK: - Tab 2: Lyric Hub (Tự do cho Spotify Free & YouTube + Spotify Premium API)
 
 struct SpotifyLyricsView: View {
+    @State private var lyricSourceTab = 0 // 0 = Universal Free/YouTube, 1 = Spotify Premium API
+    @ObservedObject private var uni = UniversalLyricManager.shared
     @ObservedObject private var spotify = SpotifyLyricsManager.shared
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    CyberSectionHeader(
-                        title: "Dynamic Lyric Preview",
-                        badge: spotify.isAuthorized ? spotify.accountProduct : "OFFLINE",
-                        accent: CyberPalette.neonGreen
-                    )
-
-                    CyberCard(accent: CyberPalette.neonGreen) {
-                        VStack(spacing: 12) {
-                            HStack(spacing: 8) {
-                                if let img = spotify.coverImage {
-                                    Image(uiImage: img)
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: 22, height: 22)
-                                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                                } else {
-                                    Image(systemName: "music.note")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(CyberPalette.neonGreen)
-                                }
-                                Spacer()
-                                Text(spotify.currentLyric)
-                                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                                    .foregroundStyle(CyberPalette.neonGreen)
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 12)
-                            .frame(width: 230, height: 36)
-                            .background(Capsule().fill(Color.black))
-                            .overlay(Capsule().stroke(CyberPalette.neonGreen.opacity(0.6), lineWidth: 1))
-                            .frame(maxWidth: .infinity)
-
-                            HStack(spacing: 12) {
-                                if let img = spotify.coverImage {
-                                    Image(uiImage: img)
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: 60, height: 60)
-                                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                                } else {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 14).fill(CyberPalette.neonGreen.opacity(0.16))
-                                        Image(systemName: "waveform")
-                                            .font(.title2)
-                                            .foregroundStyle(CyberPalette.neonGreen)
-                                    }
-                                    .frame(width: 60, height: 60)
-                                }
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(spotify.trackTitle)
-                                        .font(.subheadline.bold())
-                                        .foregroundStyle(.white)
-                                        .lineLimit(1)
-                                    Text(spotify.currentLyric)
-                                        .font(.callout.weight(.heavy))
-                                        .foregroundStyle(CyberPalette.neonGreen)
-                                        .lineLimit(2)
-                                    Text(spotify.nextLyric)
-                                        .font(.caption)
-                                        .foregroundStyle(.white.opacity(0.62))
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.75)))
-
-                            // Thẻ kiểm tra tài khoản đang đăng nhập Safari
-                            HStack(spacing: 8) {
-                                Image(systemName: "person.crop.circle.badge.checkmark")
-                                    .foregroundStyle(spotify.isAuthorized ? CyberPalette.neonGreen : .orange)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text("Nick Spotify: \(spotify.accountName)")
-                                        .font(.caption.bold())
-                                    Text("Email: \(spotify.accountEmail)")
-                                        .font(.system(size: 11, design: .monospaced))
-                                        .foregroundStyle(.white.opacity(0.75))
-                                }
-                                Spacer()
-                            }
-                            .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
-                        }
+                    Picker("Chế độ Lyric", selection: $lyricSourceTab) {
+                        Text("Spotify Free & YouTube").tag(0)
+                        Text("Spotify Premium API").tag(1)
                     }
+                    .pickerStyle(.segmented)
 
-                    CyberSectionHeader(title: "Kết nối & Điều khiển Spotify", badge: "OAUTH PKCE", accent: CyberPalette.neonGreen)
-
-                    CyberCard(accent: CyberPalette.neonGreen) {
-                        VStack(spacing: 12) {
-                            TextField("Dán Spotify Client ID (32 ký tự)", text: $spotify.clientID)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .font(.system(size: 13, design: .monospaced))
-                                .padding(11)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
-
-                            Button {
-                                spotify.authorizeExternally()
-                            } label: {
-                                Label(
-                                    spotify.isAuthorized ? "Xóa phiên cũ & Ủy quyền lại qua Safari" : "Ủy quyền qua Safari / Spotify",
-                                    systemImage: "arrow.up.forward.app.fill"
-                                )
-                            }
-                            .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.neonGreen))
-
-                            Toggle("Bật đồng bộ Lyric lên Dynamic Island", isOn: Binding(
-                                get: { spotify.isSyncing },
-                                set: { spotify.toggleLyricsMode(enabled: $0) }
-                            ))
-                            .font(.subheadline.weight(.semibold))
-                            .tint(CyberPalette.neonGreen)
-
-                            Toggle("Chạy nền liên tục khi thoát app", isOn: $spotify.keepAliveInBackground)
-                                .font(.subheadline)
-                                .tint(CyberPalette.neonGreen)
-
-                            HStack(spacing: 8) {
-                                Button {
-                                    Task { await spotify.runFullDiagnostic() }
-                                } label: {
-                                    Label("Chẩn đoán", systemImage: "stethoscope")
-                                        .font(.caption.bold())
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
-                                        .background(RoundedRectangle(cornerRadius: 12).fill(CyberPalette.cyan.opacity(0.22)))
-                                        .foregroundStyle(CyberPalette.cyan)
-                                }
-                                .buttonStyle(.plain)
-
-                                Button {
-                                    spotify.openSpotifyApp()
-                                } label: {
-                                    Label("Mở Spotify", systemImage: "play.circle.fill")
-                                        .font(.caption.bold())
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
-                                        .background(RoundedRectangle(cornerRadius: 12).fill(CyberPalette.neonGreen.opacity(0.20)))
-                                        .foregroundStyle(CyberPalette.neonGreen)
-                                }
-                                .buttonStyle(.plain)
-
-                                Button {
-                                    spotify.startDemoLyric()
-                                } label: {
-                                    Label("Test Demo", systemImage: "sparkles")
-                                        .font(.caption.bold())
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
-                                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.10)))
-                                        .foregroundStyle(.white)
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                            if spotify.isAuthorized {
-                                Button("Ngắt kết nối & Xóa token") {
-                                    spotify.disconnectSpotify()
-                                }
-                                .font(.caption.bold())
-                                .foregroundStyle(CyberPalette.crimson)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                            }
-                        }
-                    }
-
-                    CyberSectionHeader(title: "Nhật ký lỗi gốc từ Spotify", badge: "RAW LOG", accent: CyberPalette.cyan)
-
-                    CyberCard(accent: CyberPalette.cyan) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("URI: riolock://spotify-callback")
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(CyberPalette.cyan)
-                                Spacer()
-                                Button {
-                                    spotify.copyLogsToClipboard()
-                                } label: {
-                                    Label("Copy Log", systemImage: "doc.on.doc")
-                                        .font(.caption2.bold())
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(Capsule().fill(CyberPalette.cyan.opacity(0.2)))
-                                        .foregroundStyle(CyberPalette.cyan)
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                            Divider().overlay(Color.white.opacity(0.1))
-
-                            ForEach(Array(spotify.debugLogs.prefix(8).enumerated()), id: \.offset) { _, line in
-                                Text(line)
-                                    .font(.system(size: 11, design: .monospaced))
-                                    .foregroundStyle(line.contains("❌") || line.contains("403") ? CyberPalette.crimson : .white.opacity(0.85))
-                                    .textSelection(.enabled)
-                            }
-                        }
+                    if lyricSourceTab == 0 {
+                        universalLyricSection
+                    } else {
+                        spotifyPremiumSection
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
-            .navigationTitle("Spotify Lyric")
+            .navigationTitle("RIO Lyric Hub")
             .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    // MARK: Chế độ 1 — Universal Lyric (Miễn phí cho Spotify Free, YouTube, SoundCloud...)
+
+    @ViewBuilder
+    private var universalLyricSection: some View {
+        CyberSectionHeader(
+            title: "Dynamic Island Lyric (Free / YT)",
+            badge: uni.isPlaying ? "PLAYING" : "READY",
+            accent: CyberPalette.neonGreen
+        )
+
+        CyberCard(accent: CyberPalette.neonGreen) {
+            VStack(spacing: 12) {
+                // Mô phỏng Dynamic Island
+                HStack(spacing: 8) {
+                    if let img = uni.coverImage {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 22, height: 22)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    } else {
+                        Image(systemName: "music.note")
+                            .font(.caption.bold())
+                            .foregroundStyle(CyberPalette.neonGreen)
+                    }
+                    Spacer()
+                    Text(uni.currentLyric)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(CyberPalette.neonGreen)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12)
+                .frame(width: 236, height: 36)
+                .background(Capsule().fill(Color.black))
+                .overlay(Capsule().stroke(CyberPalette.neonGreen.opacity(0.65), lineWidth: 1))
+                .frame(maxWidth: .infinity)
+
+                // Thẻ bài hát đang phát
+                HStack(spacing: 12) {
+                    if let img = uni.coverImage {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 60, height: 60)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    } else {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 14).fill(CyberPalette.neonGreen.opacity(0.16))
+                            Image(systemName: "music.mic")
+                                .font(.title2)
+                                .foregroundStyle(CyberPalette.neonGreen)
+                        }
+                        .frame(width: 60, height: 60)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(uni.trackTitle)
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text(uni.currentLyric)
+                            .font(.callout.weight(.heavy))
+                            .foregroundStyle(CyberPalette.neonGreen)
+                            .lineLimit(2)
+                        Text(uni.nextLyric)
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.62))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.78)))
+
+                // Thanh tua thời gian + nút căn nhịp nhanh
+                if !uni.lines.isEmpty {
+                    VStack(spacing: 6) {
+                        Slider(
+                            value: Binding(
+                                get: { uni.currentTime },
+                                set: { uni.seek(to: $0) }
+                            ),
+                            in: 0...max(uni.duration, 10)
+                        )
+                        .tint(CyberPalette.neonGreen)
+
+                        HStack {
+                            Text(UniversalLyricManager.formatTime(uni.currentTime))
+                            Spacer()
+                            Text(UniversalLyricManager.formatTime(uni.duration))
+                        }
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.7))
+
+                        HStack(spacing: 8) {
+                            Button { uni.nudge(by: -1.0) } label: {
+                                Label("-1s", systemImage: "gobackward")
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.10)))
+                                    .foregroundStyle(.white)
+                            }
+                            .buttonStyle(.plain)
+
+                            Button { uni.togglePlayPause() } label: {
+                                Label(uni.isPlaying ? "Tạm dừng" : "Chạy Lyric", systemImage: uni.isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(RoundedRectangle(cornerRadius: 12).fill(CyberPalette.neonGreen))
+                                    .foregroundStyle(.black)
+                            }
+                            .buttonStyle(.plain)
+
+                            Button { uni.nudge(by: 1.0) } label: {
+                                Label("+1s", systemImage: "goforward")
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.10)))
+                                    .foregroundStyle(.white)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Ô tìm bài hát hoặc dán link Spotify Free / YouTube
+        CyberSectionHeader(title: "Tự tìm bài / Dán link Spotify & YouTube", badge: "100% FREE", accent: CyberPalette.cyan)
+
+        CyberCard(accent: CyberPalette.cyan) {
+            VStack(spacing: 10) {
+                TextField("Tên bài hát hoặc dán link Spotify / YouTube...", text: $uni.searchQuery)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(11)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
+                    .onSubmit {
+                        Task { await uni.searchFromInput(uni.searchQuery) }
+                    }
+
+                HStack(spacing: 8) {
+                    Button {
+                        Task { await uni.searchFromInput(uni.searchQuery) }
+                    } label: {
+                        if uni.isSearching {
+                            ProgressView().tint(.white)
+                        } else {
+                            Label("Tìm lời bài hát", systemImage: "magnifyingglass")
+                        }
+                    }
+                    .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.neonGreen))
+
+                    Button {
+                        uni.pasteAndAutoDetect()
+                    } label: {
+                        Label("Dán link", systemImage: "link.badge.plus")
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(CyberPalette.cyan)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 13)
+                            .background(RoundedRectangle(cornerRadius: 14).fill(CyberPalette.cyan.opacity(0.18)))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Toggle("Chạy nền liên tục (không làm tắt nhạc Spotify/YT)", isOn: $uni.keepAliveInBackground)
+                    .font(.caption)
+                    .tint(CyberPalette.neonGreen)
+
+                HStack(spacing: 8) {
+                    Button {
+                        uni.openExternalApp(scheme: "spotify://", fallbackWeb: "https://open.spotify.com")
+                    } label: {
+                        Label("Mở Spotify", systemImage: "waveform.circle.fill")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(CyberPalette.neonGreen.opacity(0.18)))
+                            .foregroundStyle(CyberPalette.neonGreen)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        uni.openExternalApp(scheme: "youtube://", fallbackWeb: "https://m.youtube.com")
+                    } label: {
+                        Label("Mở YouTube", systemImage: "play.rectangle.fill")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(CyberPalette.crimson.opacity(0.20)))
+                            .foregroundStyle(CyberPalette.crimson)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        uni.stopLiveActivity()
+                    } label: {
+                        Label("Tắt", systemImage: "xmark.circle")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.10)))
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Text(uni.statusMessage)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(CyberPalette.cyan)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+
+        // Kết quả tìm kiếm bài hát
+        if !uni.searchResults.isEmpty {
+            CyberSectionHeader(title: "Chọn đúng bản khớp nhịp", badge: "\(uni.searchResults.count) BẢN", accent: CyberPalette.neonGreen)
+
+            CyberCard(accent: CyberPalette.neonGreen, padding: 10) {
+                VStack(spacing: 8) {
+                    ForEach(uni.searchResults.prefix(8)) { item in
+                        Button {
+                            uni.selectCandidate(item)
+                        } label: {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.trackName)
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                    Text("\(item.artistName) • \(UniversalLyricManager.formatTime(item.duration))")
+                                        .font(.caption2)
+                                        .foregroundStyle(.white.opacity(0.65))
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Text(item.hasSyncedTimestamps ? "SYNC" : "TEXT")
+                                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                                    .foregroundStyle(item.hasSyncedTimestamps ? .black : .white)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(item.hasSyncedTimestamps ? CyberPalette.neonGreen : Color.white.opacity(0.2)))
+                            }
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+
+        // Bảng lời Tap-to-Sync (chạm câu nào nhảy đúng câu đó)
+        if !uni.lines.isEmpty {
+            CyberSectionHeader(title: "Chạm vào câu đang hát để khớp nhịp", badge: "\(uni.lines.count) CÂU", accent: CyberPalette.violet)
+
+            CyberCard(accent: CyberPalette.violet, padding: 10) {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(uni.lines.enumerated()), id: \.element.id) { idx, line in
+                                let isActive = (idx == uni.activeLineIndex)
+                                Button {
+                                    uni.jumpToLine(line)
+                                } label: {
+                                    HStack(alignment: .top, spacing: 8) {
+                                        Text(UniversalLyricManager.formatTime(line.time))
+                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                            .foregroundStyle(isActive ? CyberPalette.neonGreen : .white.opacity(0.45))
+                                            .frame(width: 38, alignment: .leading)
+
+                                        Text(line.text)
+                                            .font(.system(size: isActive ? 14 : 12, weight: isActive ? .heavy : .regular, design: .rounded))
+                                            .foregroundStyle(isActive ? CyberPalette.neonGreen : .white.opacity(0.75))
+                                            .multilineTextAlignment(.leading)
+
+                                        Spacer(minLength: 0)
+                                    }
+                                    .padding(.vertical, 6)
+                                    .padding(.horizontal, 8)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(isActive ? CyberPalette.neonGreen.opacity(0.15) : Color.clear)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .id(idx)
+                            }
+                        }
+                    }
+                    .frame(height: 220)
+                    .onChange(of: uni.activeLineIndex) { _, newIdx in
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            proxy.scrollTo(newIdx, anchor: .center)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Chế độ 2 — Spotify Premium Web API (giữ nguyên từ v5.1)
+
+    @ViewBuilder
+    private var spotifyPremiumSection: some View {
+        CyberSectionHeader(
+            title: "Spotify Web API (Yêu cầu chủ App Premium)",
+            badge: spotify.isAuthorized ? spotify.accountProduct : "OFFLINE",
+            accent: CyberPalette.neonGreen
+        )
+
+        CyberCard(accent: CyberPalette.neonGreen) {
+            VStack(spacing: 12) {
+                TextField("Dán Spotify Client ID (32 ký tự)", text: $spotify.clientID)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.system(size: 13, design: .monospaced))
+                    .padding(11)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
+
+                Button {
+                    spotify.authorizeExternally()
+                } label: {
+                    Label(
+                        spotify.isAuthorized ? "Xóa phiên cũ & Ủy quyền lại qua Safari" : "Ủy quyền qua Safari / Spotify",
+                        systemImage: "arrow.up.forward.app.fill"
+                    )
+                }
+                .buttonStyle(CyberPrimaryButtonStyle(accent: CyberPalette.neonGreen))
+
+                Toggle("Bật đồng bộ tự động Spotify Premium", isOn: Binding(
+                    get: { spotify.isSyncing },
+                    set: { spotify.toggleLyricsMode(enabled: $0) }
+                ))
+                .font(.subheadline.weight(.semibold))
+                .tint(CyberPalette.neonGreen)
+
+                HStack(spacing: 8) {
+                    Button {
+                        Task { await spotify.runFullDiagnostic() }
+                    } label: {
+                        Label("Chẩn đoán", systemImage: "stethoscope")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(CyberPalette.cyan.opacity(0.22)))
+                            .foregroundStyle(CyberPalette.cyan)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        spotify.copyLogsToClipboard()
+                    } label: {
+                        Label("Copy Log", systemImage: "doc.on.doc")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.10)))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(spotify.debugLogs.prefix(6).enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(line.contains("❌") || line.contains("403") ? CyberPalette.crimson : .white.opacity(0.82))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(0.75)))
+            }
         }
     }
 }
@@ -852,7 +1053,7 @@ struct SystemCoreView: View {
                         }
                     }
 
-                    Text("RIO OS v5.1 • Core System by RIO (@Rioysl)")
+                    Text("RIO OS v5.2 • Core System by RIO (@Rioysl)")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.45))
                         .padding(.bottom, 8)
