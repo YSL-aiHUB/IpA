@@ -17,44 +17,53 @@ struct ContentView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var customUIImage: UIImage?
     @State private var showStudio = false
-    @State private var showSavedToast = false
+    @State private var lastSyncText = ""
+    @State private var resolvedGroup: String? = SharedStore.resolvedAppGroupID
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Xem trước Màn hình khóa") {
-                    HStack(spacing: 12) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(Color.black.opacity(0.88))
-                            rectangularPreview
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
-                        }
-                        .frame(height: 84)
-                        .clipped()
-
-                        ZStack {
-                            Circle()
-                                .fill(Color.black.opacity(0.88))
-                            if config.showCircularRing {
-                                Circle()
-                                    .stroke(.white.opacity(0.2), lineWidth: 3.5)
-                                    .padding(4)
-                                Circle()
-                                    .trim(from: 0, to: SharedStore.dayProgress(for: Date()))
-                                    .stroke(.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                                    .rotationEffect(.degrees(-90))
-                                    .padding(4)
+                Section("Xem trước Màn hình khóa & Màn hình chính") {
+                    VStack(spacing: 12) {
+                        // Xem trước Màn hình khóa
+                        HStack(spacing: 12) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 16)
+                                    .fill(Color.black.opacity(0.88))
+                                lockRectangularPreview
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
                             }
-                            activeArtwork
-                                .foregroundStyle(.white)
-                                .padding(16)
-                                .scaleEffect(config.scale)
+                            .frame(height: 82)
+                            .clipped()
+
+                            ZStack {
+                                Circle()
+                                    .fill(Color.black.opacity(0.88))
+                                if config.showCircularRing {
+                                    Circle()
+                                        .stroke(.white.opacity(0.2), lineWidth: 3.5)
+                                        .padding(4)
+                                    Circle()
+                                        .trim(from: 0, to: SharedStore.dayProgress(for: Date()))
+                                        .stroke(.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                                        .rotationEffect(.degrees(-90))
+                                        .padding(4)
+                                }
+                                activeArtwork
+                                    .foregroundStyle(.white)
+                                    .padding(16)
+                                    .scaleEffect(config.scale)
+                            }
+                            .frame(width: 82, height: 82)
+                            .clipped()
                         }
-                        .frame(width: 84, height: 84)
-                        .clipped()
+
+                        // Xem trước Màn hình chính (Medium)
+                        homeMediumPreview
+                            .frame(height: 112)
+                            .clipShape(RoundedRectangle(cornerRadius: 20))
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
@@ -79,12 +88,12 @@ struct ContentView: View {
                                         VStack(spacing: 6) {
                                             PixelArtShape(grid: item.grid)
                                                 .fill(config.preset == item ? Color.accentColor : Color.primary)
-                                                .frame(width: 38, height: 38)
+                                                .frame(width: 36, height: 36)
                                             Text(item.rawValue)
                                                 .font(.caption2)
                                                 .foregroundStyle(.primary)
                                         }
-                                        .frame(width: 68, height: 74)
+                                        .frame(width: 68, height: 72)
                                         .background(
                                             RoundedRectangle(cornerRadius: 12)
                                                 .fill(config.preset == item ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.1))
@@ -101,7 +110,7 @@ struct ContentView: View {
                             config.artSource = .studio
                             showStudio = true
                         } label: {
-                            Label("Mở mẫu này trong bảng tự vẽ để chỉnh sửa", systemImage: "pencil.and.outline")
+                            Label("Mở mẫu này trong Xưởng vẽ để sửa lại", systemImage: "pencil.and.outline")
                         }
 
                     case .studio:
@@ -132,16 +141,22 @@ struct ContentView: View {
                     }
                 }
 
-                Section("2. Bố cục ô chữ nhật dưới đồng hồ") {
-                    Picker("Kiểu hiển thị", selection: $config.layoutMode) {
+                Section("2. Bố cục & Màu sắc") {
+                    Picker("Kiểu bố cục", selection: $config.layoutMode) {
                         ForEach(WidgetLayoutMode.allCases) { mode in
                             Text(mode.rawValue).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
 
+                    Picker("Màu Màn hình chính", selection: $config.homeTheme) {
+                        ForEach(HomeTheme.allCases) { theme in
+                            Text(theme.rawValue).tag(theme)
+                        }
+                    }
+
                     if config.layoutMode != .fullArt {
-                        TextField("Tiêu đề (ví dụ: tên bạn, tên sự kiện)", text: $config.titleText)
+                        TextField("Tiêu đề (tên bạn hoặc sự kiện)", text: $config.titleText)
                         Toggle("Tự đổi lời nhắn theo khung giờ", isOn: $config.autoTimeMood)
                         if !config.autoTimeMood {
                             TextField("Lời nhắn tùy chỉnh", text: $config.subtitleText)
@@ -156,7 +171,7 @@ struct ContentView: View {
                     }
 
                     Toggle("Hiện vòng tiến độ ở ô tròn", isOn: $config.showCircularRing)
-                    Toggle("Thêm khung nền kính mờ", isOn: $config.showGlassFrame)
+                    Toggle("Thêm khung nền kính mờ (Màn khóa)", isOn: $config.showGlassFrame)
 
                     VStack(alignment: .leading) {
                         Text("Độ phóng to hình: \(Int(config.scale * 100))%")
@@ -169,16 +184,26 @@ struct ContentView: View {
                     Button(action: applyToWidget) {
                         HStack {
                             Spacer()
-                            Label("Áp dụng lên Màn hình khóa", systemImage: "sparkles")
+                            Label("Áp dụng lên Tiện ích ngay", systemImage: "sparkles")
                                 .fontWeight(.bold)
                             Spacer()
                         }
                     }
                 } footer: {
-                    if showSavedToast {
-                        Text("Đã lưu & đẩy lên Màn hình khóa thành công!")
-                            .foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let group = resolvedGroup {
+                            Label("Đã kết nối đồng bộ Widget (\(group))", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                        } else {
+                            Label("Chứng chỉ ký chưa bật App Group — hãy nhấn giữ tiện ích → Sửa tiện ích → chọn \"Chỉnh trực tiếp tại đây\".", systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        }
+                        if !lastSyncText.isEmpty {
+                            Text(lastSyncText)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .font(.caption)
                 }
             }
             .navigationTitle("PixelLock Pro")
@@ -186,7 +211,7 @@ struct ContentView: View {
             .sheet(isPresented: $showStudio) {
                 PixelStudioSheet(grid: $config.customGrid)
             }
-            .onChange(of: pickerItem) { newItem in
+            .onChange(of: pickerItem) { _, newItem in
                 Task {
                     if let data = try? await newItem?.loadTransferable(type: Data.self),
                        let image = UIImage(data: data) {
@@ -201,7 +226,57 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private var rectangularPreview: some View {
+    private var homeMediumPreview: some View {
+        let now = Date()
+        let mood = SharedStore.autoMood(for: now)
+        let sub = config.autoTimeMood ? mood.text : config.subtitleText
+        let progress = SharedStore.dayProgress(for: now)
+        let theme = config.homeTheme
+
+        ZStack {
+            LinearGradient(colors: theme.backgroundColors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            HStack(spacing: 14) {
+                activeArtwork
+                    .foregroundStyle(theme.foregroundColor)
+                    .frame(width: 68, height: 68)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(theme.cardTint))
+                    .scaleEffect(config.scale)
+
+                if config.layoutMode != .fullArt {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(config.titleText.isEmpty ? "PIXEL LOCK" : config.titleText)
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .foregroundStyle(theme.foregroundColor)
+                            .lineLimit(1)
+
+                        if config.layoutMode == .hud {
+                            if config.useCountdown {
+                                let days = SharedStore.daysRemaining(until: config.targetDate, from: now)
+                                Text(days >= 0 ? "Còn \(days) ngày nữa" : "Đã qua \(-days) ngày")
+                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(theme.secondaryColor)
+                            } else {
+                                Text("\(SharedStore.asciiBar(progress: progress)) \(Int(progress * 100))%")
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(theme.secondaryColor)
+                            }
+                        }
+
+                        Text(sub.isEmpty ? "Tự do sáng tạo" : sub)
+                            .font(.system(size: 12, design: .rounded))
+                            .foregroundStyle(theme.foregroundColor.opacity(0.85))
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(14)
+        }
+    }
+
+    @ViewBuilder
+    private var lockRectangularPreview: some View {
         let now = Date()
         let mood = SharedStore.autoMood(for: now)
         let sub = config.autoTimeMood ? mood.text : config.subtitleText
@@ -213,11 +288,10 @@ struct ContentView: View {
                 activeArtwork
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .scaleEffect(config.scale)
-
             case .hud:
                 HStack(spacing: 10) {
                     activeArtwork
-                        .frame(width: 44, height: 44)
+                        .frame(width: 42, height: 42)
                         .scaleEffect(config.scale)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(config.titleText.isEmpty ? "PIXEL LOCK" : config.titleText)
@@ -240,11 +314,10 @@ struct ContentView: View {
                     }
                     Spacer(minLength: 0)
                 }
-
             case .quote:
                 HStack(spacing: 10) {
                     activeArtwork
-                        .frame(width: 48, height: 48)
+                        .frame(width: 46, height: 46)
                         .scaleEffect(config.scale)
                     VStack(alignment: .leading, spacing: 2) {
                         if !config.titleText.isEmpty {
@@ -289,6 +362,7 @@ struct ContentView: View {
     }
 
     private func loadSavedState() {
+        resolvedGroup = SharedStore.resolvedAppGroupID
         config = SharedStore.loadConfig()
         customUIImage = SharedStore.loadImage()
     }
@@ -298,9 +372,12 @@ struct ContentView: View {
         if let img = customUIImage {
             SharedStore.saveImage(img)
         }
+        WidgetCenter.shared.reloadTimelines(ofKind: "PixelLockWidget")
         WidgetCenter.shared.reloadAllTimelines()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        showSavedToast = true
+
+        let timeStr = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        lastSyncText = "Đã gửi lệnh làm mới tiện ích lúc \(timeStr)."
     }
 }
 
@@ -309,6 +386,8 @@ struct PixelStudioSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var matrix: [[Bool]] = Array(repeating: Array(repeating: false, count: 12), count: 12)
+    @State private var history: [[[Bool]]] = []
+    @State private var hasSavedStroke = false
     @State private var isEraser = false
     @State private var mirrorMode = false
 
@@ -316,7 +395,7 @@ struct PixelStudioSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 Text("Chạm hoặc kéo ngón tay để vẽ tranh Pixel 12×12")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -347,9 +426,16 @@ struct PixelStudioSheet: View {
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
+                                if !hasSavedStroke {
+                                    pushHistory()
+                                    hasSavedStroke = true
+                                }
                                 let col = Int(value.location.x / cell)
                                 let row = Int(value.location.y / cell)
                                 paint(row: row, col: col)
+                            }
+                            .onEnded { _ in
+                                hasSavedStroke = false
                             }
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -370,8 +456,17 @@ struct PixelStudioSheet: View {
                 }
                 .padding(.horizontal, 16)
 
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
+                    Button("Hoàn tác") {
+                        if let previous = history.popLast() {
+                            matrix = previous
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(history.isEmpty)
+
                     Button("Đảo nét") {
+                        pushHistory()
                         for r in 0..<gridSize {
                             for c in 0..<gridSize {
                                 matrix[r][c].toggle()
@@ -381,6 +476,7 @@ struct PixelStudioSheet: View {
                     .buttonStyle(.bordered)
 
                     Button("Xóa hết", role: .destructive) {
+                        pushHistory()
                         matrix = Array(repeating: Array(repeating: false, count: gridSize), count: gridSize)
                     }
                     .buttonStyle(.bordered)
@@ -405,9 +501,14 @@ struct PixelStudioSheet: View {
                     .fontWeight(.bold)
                 }
             }
-            .onAppear {
-                loadMatrix()
-            }
+            .onAppear(perform: loadMatrix)
+        }
+    }
+
+    private func pushHistory() {
+        history.append(matrix)
+        if history.count > 20 {
+            history.removeFirst()
         }
     }
 
