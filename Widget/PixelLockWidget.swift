@@ -382,3 +382,11 @@ struct PixelLockWidget: Widget {
         ])
     }
 }
+
+@main
+struct PixelLockWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        PixelLockWidget()
+        PixelLiveActivityWidget()
+    }
+}
