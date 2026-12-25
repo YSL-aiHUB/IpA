@@ -1,13 +1,361 @@
 import SwiftUI
 import PhotosUI
 import WidgetKit
+import ActivityKit
 import UIKit
 
 @main
 struct PixelLockProApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            TabView {
+                ContentView()
+                    .tabItem {
+                        Label("Tiện ích", systemImage: "square.grid.2x2.fill")
+                    }
+
+                LiveStudioView()
+                    .tabItem {
+                        Label("Dynamic & Live", systemImage: "eye.fill")
+                    }
+            }
+        }
+    }
+}
+
+struct LiveStudioView: View {
+    @State private var selectedEffect: DynamicEffectStyle = .sharingan
+    @State private var stage: Int = 2
+    @State private var rotationSteps: Int = 0
+    @State private var pulseToggle: Bool = false
+    @State private var compactMode: IslandCompactMode = .dualEyes
+    @State private var theme: LiveThemeStyle = .crimson
+    @State private var titleText: String = "UCHIHA MODE"
+    @State private var subtitleText: String = "Chạm mắt để thức tỉnh Mangekyou"
+    @State private var showSecondsClock: Bool = true
+    @State private var showColorPhoto: Bool = false
+
+    @State private var photoPickerItem: PhotosPickerItem?
+    @State private var livePhoto: UIImage?
+    @State private var statusMessage: String = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Xem trước Dynamic Island & Màn hình khóa") {
+                    VStack(spacing: 14) {
+                        // Mô phỏng viên thuốc Dynamic Island
+                        HStack(spacing: 10) {
+                            DynamicEffectView(
+                                effect: selectedEffect,
+                                stage: stage,
+                                rotationSteps: rotationSteps,
+                                pulseToggle: pulseToggle
+                            )
+                            .frame(width: 24, height: 24)
+
+                            Spacer()
+
+                            if compactMode == .dualEyes {
+                                DynamicEffectView(
+                                    effect: selectedEffect,
+                                    stage: stage,
+                                    rotationSteps: rotationSteps,
+                                    pulseToggle: pulseToggle
+                                )
+                                .frame(width: 24, height: 24)
+                            } else {
+                                let range = SharedStore.todayClockRange()
+                                Text(timerInterval: range.start...range.end, pauseTime: nil, countsDown: false, showsHours: true)
+                                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(theme.highlightColor)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(width: 170, height: 36)
+                        .background(Capsule().fill(Color.black))
+                        .overlay(Capsule().stroke(theme.highlightColor.opacity(0.45), lineWidth: 1))
+                        .onTapGesture {
+                            withAnimation(.spring(response: 0.45, dampingFraction: 0.65)) {
+                                stage = (stage + 1) % 4
+                                rotationSteps += 1
+                                pulseToggle.toggle()
+                            }
+                        }
+
+                        // Mô phỏng thẻ Live Activity ở đáy Màn hình khóa
+                        liveCardPreview
+                            .clipShape(RoundedRectangle(cornerRadius: 22))
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                }
+
+                Section("1. Hiệu ứng Dynamic Island") {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(DynamicEffectStyle.allCases) { item in
+                                Button {
+                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+                                        selectedEffect = item
+                                        rotationSteps += 1
+                                        pulseToggle.toggle()
+                                    }
+                                } label: {
+                                    VStack(spacing: 6) {
+                                        DynamicEffectView(
+                                            effect: item,
+                                            stage: stage,
+                                            rotationSteps: rotationSteps,
+                                            pulseToggle: pulseToggle
+                                        )
+                                        .frame(width: 42, height: 42)
+                                        Text(item.rawValue)
+                                            .font(.caption2)
+                                            .foregroundStyle(.primary)
+                                    }
+                                    .frame(width: 78, height: 82)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 14)
+                                            .fill(selectedEffect == item ? item.accentColor.opacity(0.20) : Color.secondary.opacity(0.10))
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    Picker("Kiểu Dynamic Island thu gọn", selection: $compactMode) {
+                        ForEach(IslandCompactMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+
+                    Picker("Tông màu thẻ Live", selection: $theme) {
+                        ForEach(LiveThemeStyle.allCases) { item in
+                            Text(item.rawValue).tag(item)
+                        }
+                    }
+
+                    Button {
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.65)) {
+                            stage = (stage + 1) % 4
+                            rotationSteps += 1
+                            pulseToggle.toggle()
+                        }
+                        updateRunningActivity()
+                    } label: {
+                        Label("Thử xoay / Thức tỉnh cấp kế (\(selectedEffect.stageName(for: stage)))", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+
+                Section("2. Ảnh màu & Đồng hồ đếm giây") {
+                    Toggle("Hiện đồng hồ đếm giây (HH:MM:SS)", isOn: $showSecondsClock)
+                    Toggle("Gắn ảnh màu lên Live Activity", isOn: $showColorPhoto)
+
+                    if showColorPhoto {
+                        PhotosPicker(selection: $photoPickerItem, matching: .images) {
+                            Label(
+                                livePhoto == nil ? "Chọn ảnh màu từ Thư viện" : "Đổi ảnh màu khác",
+                                systemImage: "photo.fill.on.rectangle.fill"
+                            )
+                        }
+                    }
+
+                    TextField("Tiêu đề thẻ", text: $titleText)
+                    TextField("Lời nhắn nhỏ", text: $subtitleText)
+                }
+
+                Section {
+                    Button(action: startOrUpdateLiveActivity) {
+                        HStack {
+                            Spacer()
+                            Label("Bật / Cập nhật lên Dynamic Island", systemImage: "bolt.circle.fill")
+                                .fontWeight(.bold)
+                            Spacer()
+                        }
+                    }
+
+                    Button(role: .destructive, action: stopLiveActivity) {
+                        HStack {
+                            Spacer()
+                            Label("Tắt Live Activity", systemImage: "xmark.circle")
+                            Spacer()
+                        }
+                    }
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !ActivityAuthorizationInfo().areActivitiesEnabled {
+                            Text("Hoạt động trực tiếp đang tắt — vào Cài đặt → PixelLock Pro → bật Hoạt động trực tiếp.")
+                                .foregroundStyle(.orange)
+                        }
+                        if !statusMessage.isEmpty {
+                            Text(statusMessage)
+                                .foregroundStyle(.green)
+                        }
+                    }
+                    .font(.caption)
+                }
+            }
+            .navigationTitle("Dynamic & Live")
+            .onAppear {
+                livePhoto = SharedStore.loadLivePhoto()
+            }
+            .onChange(of: photoPickerItem) { _, newItem in
+                Task {
+                    if let data = try? await newItem?.loadTransferable(type: Data.self),
+                       let img = UIImage(data: data) {
+                        await MainActor.run {
+                            livePhoto = img
+                            showColorPhoto = true
+                            SharedStore.saveLivePhoto(img)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var liveCardPreview: some View {
+        let range = SharedStore.todayClockRange()
+        HStack(spacing: 12) {
+            if showColorPhoto, let img = livePhoto {
+                ZStack(alignment: .bottomTrailing) {
+                    Image(uiImage: img)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(theme.highlightColor.opacity(0.75), lineWidth: 1.5)
+                        )
+                    DynamicEffectView(
+                        effect: selectedEffect,
+                        stage: stage,
+                        rotationSteps: rotationSteps,
+                        pulseToggle: pulseToggle
+                    )
+                    .frame(width: 22, height: 22)
+                    .offset(x: 4, y: 4)
+                }
+            } else {
+                DynamicEffectView(
+                    effect: selectedEffect,
+                    stage: stage,
+                    rotationSteps: rotationSteps,
+                    pulseToggle: pulseToggle
+                )
+                .frame(width: 58, height: 58)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(titleText.isEmpty ? selectedEffect.rawValue : titleText)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(selectedEffect.stageName(for: stage))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(theme.highlightColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(theme.highlightColor.opacity(0.2)))
+                }
+
+                if showSecondsClock {
+                    Text(timerInterval: range.start...range.end, pauseTime: nil, countsDown: false, showsHours: true)
+                        .font(.system(size: 22, weight: .heavy, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                }
+
+                if !subtitleText.isEmpty {
+                    Text(subtitleText)
+                        .font(.system(size: 12, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(theme.backgroundTint)
+    }
+
+    private func currentState() -> PixelLiveAttributes.ContentState {
+        let range = SharedStore.todayClockRange()
+        return PixelLiveAttributes.ContentState(
+            effect: selectedEffect,
+            stage: stage,
+            rotationSteps: rotationSteps,
+            pulseToggle: pulseToggle,
+            title: titleText,
+            subtitle: subtitleText,
+            showSecondsClock: showSecondsClock,
+            showColorPhoto: showColorPhoto,
+            compactMode: compactMode,
+            theme: theme,
+            clockStart: range.start,
+            clockEnd: range.end
+        )
+    }
+
+    private func startOrUpdateLiveActivity() {
+        if let img = livePhoto {
+            SharedStore.saveLivePhoto(img)
+        }
+        let state = currentState()
+        let existing = Activity<PixelLiveAttributes>.activities
+
+        if !existing.isEmpty {
+            Task {
+                for act in existing {
+                    await act.update(ActivityContent(state: state, staleDate: nil))
+                }
+                await MainActor.run {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    statusMessage = "Đã cập nhật lên Dynamic Island & Màn hình khóa!"
+                }
+            }
+            return
+        }
+
+        do {
+            _ = try Activity.request(
+                attributes: PixelLiveAttributes(createdAt: Date()),
+                content: ActivityContent(state: state, staleDate: nil),
+                pushType: nil
+            )
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            statusMessage = "Đã bật Live Activity! Vuốt ra Màn hình chính hoặc khóa máy để xem."
+        } catch {
+            statusMessage = "Không bật được: \(error.localizedDescription)"
+        }
+    }
+
+    private func updateRunningActivity() {
+        let existing = Activity<PixelLiveAttributes>.activities
+        guard !existing.isEmpty else { return }
+        let state = currentState()
+        Task {
+            for act in existing {
+                await act.update(ActivityContent(state: state, staleDate: nil))
+            }
+        }
+    }
+
+    private func stopLiveActivity() {
+        Task {
+            for act in Activity<PixelLiveAttributes>.activities {
+                await act.end(nil, dismissalPolicy: .immediate)
+            }
+            await MainActor.run {
+                statusMessage = "Đã tắt Live Activity."
+            }
         }
     }
 }
@@ -25,7 +373,6 @@ struct ContentView: View {
             Form {
                 Section("Xem trước Màn hình khóa & Màn hình chính") {
                     VStack(spacing: 12) {
-                        // Xem trước Màn hình khóa
                         HStack(spacing: 12) {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 16)
@@ -60,7 +407,6 @@ struct ContentView: View {
                             .clipped()
                         }
 
-                        // Xem trước Màn hình chính (Medium)
                         homeMediumPreview
                             .frame(height: 112)
                             .clipShape(RoundedRectangle(cornerRadius: 20))
