@@ -1,4 +1,4 @@
-name: Build RIO Lock IPA
+name: Build RIO OS IPA
 
 on:
   push:
@@ -11,8 +11,67 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Ensure Resources directory
-        run: mkdir -p Resources
+      - name: Clean deprecated video background file
+        run: rm -f App/VideoBackgroundView.swift
+
+      - name: Generate AppIcon Asset from icon.png
+        run: |
+          mkdir -p App/Assets.xcassets/AppIcon.appiconset
+          cat << 'EOF' > App/Assets.xcassets/Contents.json
+          {
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          EOF
+
+          ICON_SRC=""
+          if [ -f "icon.png" ]; then
+            ICON_SRC="icon.png"
+          elif [ -f "Icon.png" ]; then
+            ICON_SRC="Icon.png"
+          elif [ -f "Resources/icon.png" ]; then
+            ICON_SRC="Resources/icon.png"
+          fi
+
+          if [ -n "$ICON_SRC" ]; then
+            echo "Found icon at $ICON_SRC — generating 1024x1024 AppIcon..."
+            sips -s format png -z 1024 1024 "$ICON_SRC" --out App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+            cat << 'EOF' > App/Assets.xcassets/AppIcon.appiconset/Contents.json
+          {
+            "images" : [
+              {
+                "filename" : "AppIcon.png",
+                "idiom" : "universal",
+                "platform" : "ios",
+                "size" : "1024x1024"
+              }
+            ],
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          EOF
+          else
+            echo "No icon.png found — building with default placeholder icon."
+            cat << 'EOF' > App/Assets.xcassets/AppIcon.appiconset/Contents.json
+          {
+            "images" : [
+              {
+                "idiom" : "universal",
+                "platform" : "ios",
+                "size" : "1024x1024"
+              }
+            ],
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          EOF
+          fi
 
       - name: Install XcodeGen
         run: brew install xcodegen
