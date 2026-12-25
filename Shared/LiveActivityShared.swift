@@ -4,58 +4,64 @@ import UIKit
 import ActivityKit
 import AppIntents
 
-enum EyeIrisStyle: String, CaseIterable, Identifiable, Codable, Hashable {
-    case amber = "Hổ Phách"
-    case iceBlue = "Xanh Băng"
-    case sharingan3D = "Sharingan 3D"
-    case goldenCat = "Mắt Mèo"
-    case emerald = "Ngọc Lục"
-    case cyberPink = "Cyber Hồng"
+enum LiveActivityMode: String, CaseIterable, Identifiable, Codable, Hashable {
+    case animeEyes = "Mắt Anime"
+    case spotifyLyrics = "Spotify Lyric"
+
+    var id: String { rawValue }
+}
+
+enum SingleEyeType: String, Codable, Hashable {
+    case sasukeSharingan
+    case rinnegan6Tomoe
+    case gojoSixEyes
+    case goldenCat
+}
+
+enum AnimeEyeCombo: String, CaseIterable, Identifiable, Codable, Hashable {
+    case sasukeDual = "Sasuke Song Nhãn"
+    case dualSharingan = "Song Sharingan"
+    case dualRinnegan = "Song Rinnegan"
+    case dualGojo = "Lục Nhãn"
+    case dualCat = "Mắt Mèo Vàng"
 
     var id: String { rawValue }
 
-    var outerColor: Color {
+    var leftEye: SingleEyeType {
         switch self {
-        case .amber: return Color(red: 0.34, green: 0.16, blue: 0.04)
-        case .iceBlue: return Color(red: 0.05, green: 0.24, blue: 0.56)
-        case .sharingan3D: return Color(red: 0.42, green: 0.01, blue: 0.02)
-        case .goldenCat: return Color(red: 0.45, green: 0.30, blue: 0.02)
-        case .emerald: return Color(red: 0.04, green: 0.32, blue: 0.18)
-        case .cyberPink: return Color(red: 0.48, green: 0.05, blue: 0.36)
+        case .sasukeDual, .dualSharingan: return .sasukeSharingan
+        case .dualRinnegan: return .rinnegan6Tomoe
+        case .dualGojo: return .gojoSixEyes
+        case .dualCat: return .goldenCat
         }
     }
 
-    var midColor: Color {
+    var rightEye: SingleEyeType {
         switch self {
-        case .amber: return Color(red: 0.78, green: 0.46, blue: 0.14)
-        case .iceBlue: return Color(red: 0.20, green: 0.68, blue: 0.98)
-        case .sharingan3D: return Color(red: 0.92, green: 0.08, blue: 0.12)
-        case .goldenCat: return Color(red: 0.96, green: 0.78, blue: 0.14)
-        case .emerald: return Color(red: 0.14, green: 0.76, blue: 0.44)
-        case .cyberPink: return Color(red: 0.98, green: 0.28, blue: 0.74)
+        case .sasukeDual, .dualRinnegan: return .rinnegan6Tomoe
+        case .dualSharingan: return .sasukeSharingan
+        case .dualGojo: return .gojoSixEyes
+        case .dualCat: return .goldenCat
         }
     }
 
-    var innerGlow: Color {
+    var glowColor: Color {
         switch self {
-        case .amber: return Color(red: 1.0, green: 0.78, blue: 0.36)
-        case .iceBlue: return Color(red: 0.74, green: 0.95, blue: 1.0)
-        case .sharingan3D: return Color(red: 1.0, green: 0.28, blue: 0.22)
-        case .goldenCat: return Color(red: 1.0, green: 0.95, blue: 0.55)
-        case .emerald: return Color(red: 0.62, green: 1.0, blue: 0.74)
-        case .cyberPink: return Color(red: 1.0, green: 0.74, blue: 0.94)
+        case .sasukeDual, .dualSharingan: return Color(red: 0.96, green: 0.14, blue: 0.18)
+        case .dualRinnegan: return Color(red: 0.78, green: 0.48, blue: 0.98)
+        case .dualGojo: return Color(red: 0.24, green: 0.85, blue: 1.0)
+        case .dualCat: return Color(red: 0.98, green: 0.78, blue: 0.16)
         }
     }
 }
 
 enum EyeMood: String, CaseIterable, Identifiable, Codable, Hashable {
     case normal = "Tự nhiên"
-    case curious = "Tò mò"
-    case suspicious = "Lườm"
-    case angry = "Giận dữ"
+    case glare = "Lạnh lùng"
+    case angry = "Sát khí"
     case sleepy = "Buồn ngủ"
-    case happy = "Cười tít"
-    case shocked = "Giật mình"
+    case happy = "Cười"
+    case shocked = "Mở to"
     case wink = "Nháy mắt"
 
     var id: String { rawValue }
@@ -63,8 +69,7 @@ enum EyeMood: String, CaseIterable, Identifiable, Codable, Hashable {
     var icon: String {
         switch self {
         case .normal: return "eye"
-        case .curious: return "sparkle.magnifyingglass"
-        case .suspicious: return "eyes"
+        case .glare: return "eyes"
         case .angry: return "flame.fill"
         case .sleepy: return "moon.zzz.fill"
         case .happy: return "face.smiling"
@@ -73,108 +78,90 @@ enum EyeMood: String, CaseIterable, Identifiable, Codable, Hashable {
         }
     }
 
-    func topLidCover(isRightEye: Bool) -> Double {
+    func topCover(isRightEye: Bool) -> Double {
         switch self {
-        case .normal: return 0.12
-        case .curious: return 0.04
-        case .suspicious: return 0.40
+        case .normal: return 0.16
+        case .glare: return 0.34
         case .angry: return 0.36
-        case .sleepy: return 0.58
+        case .sleepy: return 0.56
         case .happy: return 0.14
-        case .shocked: return 0.0
-        case .wink: return isRightEye ? 0.56 : 0.06
+        case .shocked: return 0.02
+        case .wink: return isRightEye ? 0.58 : 0.08
         }
     }
 
-    func bottomLidCover(isRightEye: Bool) -> Double {
+    func bottomCover(isRightEye: Bool) -> Double {
         switch self {
-        case .normal: return 0.08
-        case .curious: return 0.04
-        case .suspicious: return 0.28
-        case .angry: return 0.16
-        case .sleepy: return 0.14
+        case .normal: return 0.06
+        case .glare: return 0.18
+        case .angry: return 0.14
+        case .sleepy: return 0.12
         case .happy: return 0.44
         case .shocked: return 0.0
-        case .wink: return isRightEye ? 0.48 : 0.08
+        case .wink: return isRightEye ? 0.46 : 0.06
         }
     }
 
     func lidTilt(isRightEye: Bool) -> Double {
         switch self {
-        case .angry:
-            return isRightEye ? -0.22 : 0.22
-        case .suspicious:
-            return isRightEye ? -0.07 : 0.07
-        case .sleepy:
-            return isRightEye ? 0.08 : -0.08
-        default:
-            return 0.0
+        case .angry: return isRightEye ? -0.20 : 0.20
+        case .glare: return isRightEye ? -0.09 : 0.09
+        case .sleepy: return isRightEye ? 0.08 : -0.08
+        default: return 0.0
         }
     }
 
     func smileArc(isRightEye: Bool) -> Double {
         switch self {
-        case .happy: return 0.30
-        case .wink: return isRightEye ? 0.34 : 0.06
+        case .happy: return 0.28
+        case .wink: return isRightEye ? 0.32 : 0.04
         default: return 0.0
-        }
-    }
-
-    var pupilScale: Double {
-        switch self {
-        case .normal: return 1.0
-        case .curious: return 1.24
-        case .suspicious: return 0.85
-        case .angry: return 0.72
-        case .sleepy: return 1.12
-        case .happy: return 1.16
-        case .shocked: return 0.56
-        case .wink: return 1.15
         }
     }
 }
 
 enum IslandCompactMode: String, CaseIterable, Identifiable, Codable, Hashable {
-    case dualEyes = "2 mắt 3D đối xứng"
-    case eyeAndClock = "1 mắt 3D + Đồng hồ giây"
+    case dualEyes = "Song Nhãn 2 bên"
+    case eyeAndClock = "1 Mắt + Đồng hồ giây"
 
     var id: String { rawValue }
 }
 
 enum LiveThemeStyle: String, CaseIterable, Identifiable, Codable, Hashable {
-    case obsidian = "Đen Sâu 3D"
-    case crimson = "Đỏ Sharingan"
-    case midnight = "Đêm Băng"
-    case violet = "Tím Vũ Trụ"
+    case crimson = "Đỏ Đen Uchiha"
+    case rinnegan = "Tím Rinnegan"
+    case obsidian = "Đen Tuyền RIO"
+    case midnight = "Xanh Lục Nhãn"
 
     var id: String { rawValue }
 
     var backgroundTint: Color {
         switch self {
-        case .obsidian: return Color(red: 0.05, green: 0.06, blue: 0.08)
-        case .crimson: return Color(red: 0.14, green: 0.02, blue: 0.04)
-        case .midnight: return Color(red: 0.03, green: 0.08, blue: 0.16)
-        case .violet: return Color(red: 0.10, green: 0.04, blue: 0.18)
+        case .crimson: return Color(red: 0.08, green: 0.01, blue: 0.02)
+        case .rinnegan: return Color(red: 0.08, green: 0.03, blue: 0.14)
+        case .obsidian: return Color(red: 0.03, green: 0.03, blue: 0.04)
+        case .midnight: return Color(red: 0.02, green: 0.07, blue: 0.14)
         }
     }
 
     var highlightColor: Color {
         switch self {
-        case .obsidian: return Color(red: 0.96, green: 0.72, blue: 0.28)
         case .crimson: return Color(red: 1.0, green: 0.22, blue: 0.24)
-        case .midnight: return Color(red: 0.32, green: 0.85, blue: 1.0)
-        case .violet: return Color(red: 0.78, green: 0.52, blue: 1.0)
+        case .rinnegan: return Color(red: 0.84, green: 0.54, blue: 1.0)
+        case .obsidian: return Color(red: 0.98, green: 0.78, blue: 0.36)
+        case .midnight: return Color(red: 0.30, green: 0.86, blue: 1.0)
         }
     }
 }
 
 struct PixelLiveAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
-        var irisStyle: EyeIrisStyle
+        var mode: LiveActivityMode
+        var eyeCombo: AnimeEyeCombo
         var mood: EyeMood
-        var gazeX: Double        // -1.0 (trái) -> 1.0 (phải)
-        var gazeY: Double        // -1.0 (lên)  -> 1.0 (xuống)
-        var blinkAmount: Double  // 0.0 (mở)    -> 1.0 (nhắm kín)
+        var gazeX: Double
+        var gazeY: Double
+        var blinkAmount: Double
         var stepCounter: Int
         var title: String
         var subtitle: String
@@ -184,33 +171,60 @@ struct PixelLiveAttributes: ActivityAttributes {
         var theme: LiveThemeStyle
         var clockStart: Date
         var clockEnd: Date
+
+        // Spotify Lyrics
+        var trackTitle: String
+        var artistName: String
+        var currentLyric: String
+        var nextLyric: String
+        var isPlaying: Bool
+        var trackStart: Date
+        var trackEnd: Date
+        var hasAlbumArt: Bool
     }
 
     var createdAt: Date
 }
 
 extension SharedStore {
-    private static let livePhotoFileName = "live_color_photo_v3.jpg"
+    private static let livePhotoFileName = "rio_live_photo_v4.jpg"
+    private static let spotifyCoverFileName = "rio_spotify_cover_v4.jpg"
 
     static func saveLivePhoto(_ image: UIImage) {
-        let resized = resizeLiveImage(image, maxDimension: 360)
-        guard let data = resized.jpegData(compressionQuality: 0.82) else { return }
-        if let dir = sharedContainerURL {
-            try? data.write(to: dir.appendingPathComponent(livePhotoFileName), options: .atomic)
-        }
-        if let localDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            try? data.write(to: localDir.appendingPathComponent(livePhotoFileName), options: .atomic)
-        }
+        saveJpeg(image, maxDimension: 360, fileName: livePhotoFileName)
     }
 
     static func loadLivePhoto() -> UIImage? {
+        loadJpeg(fileName: livePhotoFileName)
+    }
+
+    static func saveSpotifyCover(_ image: UIImage) {
+        saveJpeg(image, maxDimension: 180, fileName: spotifyCoverFileName)
+    }
+
+    static func loadSpotifyCover() -> UIImage? {
+        loadJpeg(fileName: spotifyCoverFileName)
+    }
+
+    private static func saveJpeg(_ image: UIImage, maxDimension: CGFloat, fileName: String) {
+        let resized = resizeLiveImage(image, maxDimension: maxDimension)
+        guard let data = resized.jpegData(compressionQuality: 0.82) else { return }
+        if let dir = sharedContainerURL {
+            try? data.write(to: dir.appendingPathComponent(fileName), options: .atomic)
+        }
+        if let localDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            try? data.write(to: localDir.appendingPathComponent(fileName), options: .atomic)
+        }
+    }
+
+    private static func loadJpeg(fileName: String) -> UIImage? {
         if let dir = sharedContainerURL,
-           let data = try? Data(contentsOf: dir.appendingPathComponent(livePhotoFileName)),
+           let data = try? Data(contentsOf: dir.appendingPathComponent(fileName)),
            let img = UIImage(data: data) {
             return img
         }
         if let localDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
-           let data = try? Data(contentsOf: localDir.appendingPathComponent(livePhotoFileName)),
+           let data = try? Data(contentsOf: localDir.appendingPathComponent(fileName)),
            let img = UIImage(data: data) {
             return img
         }
@@ -226,15 +240,8 @@ extension SharedStore {
 
     static func nextRandomGaze(avoiding currentX: Double, currentY: Double) -> (Double, Double) {
         let presets: [(Double, Double)] = [
-            (-0.85, 0.0),    // Liếc trái
-            (0.85, 0.0),     // Liếc phải
-            (0.0, -0.78),    // Nhìn lên
-            (0.0, 0.72),     // Nhìn xuống
-            (-0.72, -0.52),  // Liếc chéo trên trái
-            (0.72, -0.52),   // Liếc chéo trên phải
-            (-0.68, 0.48),   // Liếc chéo dưới trái
-            (0.68, 0.48),    // Liếc chéo dưới phải
-            (0.0, 0.0)       // Nhìn thẳng
+            (-0.85, 0.0), (0.85, 0.0), (0.0, -0.75), (0.0, 0.70),
+            (-0.70, -0.45), (0.70, -0.45), (-0.65, 0.45), (0.65, 0.45), (0.0, 0.0)
         ]
         let filtered = presets.filter { abs($0.0 - currentX) + abs($0.1 - currentY) > 0.45 }
         return filtered.randomElement() ?? (0.0, 0.0)
@@ -256,28 +263,23 @@ extension SharedStore {
 }
 
 struct TriggerEyeActionIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "Điều khiển mắt 3D Dynamic Island"
-    static var description = IntentDescription("Chớp mắt, liếc qua lại lên xuống và đổi biểu cảm trên Dynamic Island.")
+    static var title: LocalizedStringResource = "Điều khiển RIO Dynamic"
+    static var description = IntentDescription("Chớp mắt, liếc 4 hướng, đổi biểu cảm hoặc chuyển giữa Mắt Anime và Spotify Lyric.")
 
     @Parameter(title: "Lệnh")
     var action: String
 
-    init() {
-        self.action = "glance"
-    }
-
-    init(action: String) {
-        self.action = action
-    }
+    init() { self.action = "glance" }
+    init(action: String) { self.action = action }
 
     func perform() async throws -> some IntentResult {
         let range = SharedStore.todayClockRange()
         let activities = Activity<PixelLiveAttributes>.activities
         guard !activities.isEmpty else { return .result() }
 
-        let shouldBlinkFirst = ["glance", "blink", "mood", "iris"].contains(action)
+        let shouldBlink = ["glance", "blink", "mood", "combo"].contains(action)
 
-        if shouldBlinkFirst {
+        if shouldBlink {
             for act in activities {
                 var closed = act.content.state
                 closed.blinkAmount = 1.0
@@ -285,7 +287,7 @@ struct TriggerEyeActionIntent: LiveActivityIntent {
                 closed.clockEnd = range.end
                 await act.update(ActivityContent(state: closed, staleDate: nil))
             }
-            try? await Task.sleep(nanoseconds: 160_000_000)
+            try? await Task.sleep(nanoseconds: 145_000_000)
         }
 
         for act in activities {
@@ -296,6 +298,8 @@ struct TriggerEyeActionIntent: LiveActivityIntent {
             next.stepCounter += 1
 
             switch action {
+            case "toggleMode":
+                next.mode = (next.mode == .animeEyes) ? .spotifyLyrics : .animeEyes
             case "glance":
                 let target = SharedStore.nextRandomGaze(avoiding: next.gazeX, currentY: next.gazeY)
                 next.gazeX = target.0
@@ -307,40 +311,33 @@ struct TriggerEyeActionIntent: LiveActivityIntent {
                 if let idx = all.firstIndex(of: next.mood) {
                     next.mood = all[(idx + 1) % all.count]
                 }
-                let target = SharedStore.nextRandomGaze(avoiding: next.gazeX, currentY: next.gazeY)
-                next.gazeX = target.0 * 0.65
-                next.gazeY = target.1 * 0.65
-            case "iris":
-                let all = EyeIrisStyle.allCases
-                if let idx = all.firstIndex(of: next.irisStyle) {
-                    next.irisStyle = all[(idx + 1) % all.count]
+            case "combo":
+                let all = AnimeEyeCombo.allCases
+                if let idx = all.firstIndex(of: next.eyeCombo) {
+                    next.eyeCombo = all[(idx + 1) % all.count]
                 }
             case "left":
-                next.gazeX = -0.88
-                next.gazeY = 0.0
+                next.gazeX = -0.85; next.gazeY = 0.0
             case "right":
-                next.gazeX = 0.88
-                next.gazeY = 0.0
+                next.gazeX = 0.85; next.gazeY = 0.0
             case "up":
-                next.gazeX = 0.0
-                next.gazeY = -0.80
+                next.gazeX = 0.0; next.gazeY = -0.76
             case "down":
-                next.gazeX = 0.0
-                next.gazeY = 0.74
+                next.gazeX = 0.0; next.gazeY = 0.70
             default:
-                next.gazeX = 0.0
-                next.gazeY = 0.0
+                next.gazeX = 0.0; next.gazeY = 0.0
             }
 
             await act.update(ActivityContent(state: next, staleDate: nil))
         }
-
         return .result()
     }
 }
 
-struct RealisticEye3DView: View {
-    let irisStyle: EyeIrisStyle
+// MARK: - Động cơ mắt Anime sắc nét siêu nhẹ (Zero Blur, Zero Lag)
+
+struct AnimeEyeView: View {
+    let eyeType: SingleEyeType
     let mood: EyeMood
     let gazeX: Double
     let gazeY: Double
@@ -352,388 +349,387 @@ struct RealisticEye3DView: View {
             let w = geo.size.width
             let h = geo.size.height
             let minSide = min(w, h)
-            let clampedX = min(max(gazeX, -1.0), 1.0)
-            let clampedY = min(max(gazeY, -1.0), 1.0)
-            let clampedBlink = min(max(blinkAmount, 0.0), 1.0)
+            let cx = min(max(gazeX, -1.0), 1.0)
+            let cy = min(max(gazeY, -1.0), 1.0)
+            let blink = min(max(blinkAmount, 0.0), 1.0)
 
-            let topCover = max(mood.topLidCover(isRightEye: isRightEye), clampedBlink)
-            let bottomCover = max(mood.bottomLidCover(isRightEye: isRightEye), clampedBlink * 0.48)
-            let tilt = clampedBlink > 0.75 ? 0.0 : mood.lidTilt(isRightEye: isRightEye)
-            let smileArc = clampedBlink > 0.75 ? 0.0 : mood.smileArc(isRightEye: isRightEye)
+            let topCover = max(mood.topCover(isRightEye: isRightEye), blink)
+            let bottomCover = max(mood.bottomCover(isRightEye: isRightEye), blink * 0.45)
+            let tilt = blink > 0.72 ? 0.0 : mood.lidTilt(isRightEye: isRightEye)
+            let smile = blink > 0.72 ? 0.0 : mood.smileArc(isRightEye: isRightEye)
 
-            let irisDiameter = minSide * 0.68
-            let offsetX = CGFloat(clampedX) * (w * 0.22)
-            let offsetY = CGFloat(clampedY) * (h * 0.20)
+            let irisDiameter = minSide * 0.78
+            let offsetX = CGFloat(cx) * (w * 0.19)
+            let offsetY = CGFloat(cy) * (h * 0.17)
 
             ZStack {
-                // 1. Tròng trắng 3D với đổ bóng cầu và góc mắt hồng nhẹ
-                scleraLayer(w: w, h: h)
-
-                // 2. Mống mắt & Đồng tử 3D bẻ cong phối cảnh khi liếc
-                irisAndPupilLayer(diameter: irisDiameter)
-                    .rotation3DEffect(.degrees(clampedX * 28.0), axis: (x: 0, y: 1, z: 0), perspective: 0.65)
-                    .rotation3DEffect(.degrees(-clampedY * 24.0), axis: (x: 1, y: 0, z: 0), perspective: 0.65)
-                    .offset(x: offsetX, y: offsetY)
-
-                // 3. Điểm sáng phản chiếu giác mạc (dịch chuyển lệch pha tạo độ bóng 3D)
-                corneaHighlights(diameter: irisDiameter)
-                    .offset(x: offsetX * 0.45, y: offsetY * 0.45)
-
-                // 4. Bóng đổ 3D từ mí trên và viền hốc mắt xuống nhãn cầu
+                // 1. Tròng trắng sắc nét với bóng xám anime từ mí trên
                 LinearGradient(
                     colors: [
-                        Color.black.opacity(0.58),
-                        Color.black.opacity(0.18),
-                        Color.clear
+                        Color(red: 0.62, green: 0.64, blue: 0.70),
+                        Color(red: 0.90, green: 0.92, blue: 0.95),
+                        Color(red: 0.98, green: 0.98, blue: 0.99)
                     ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                // 2. Mống mắt Anime (Sharingan Đỏ / Rinnegan Tím 6 phẩy / Lục Nhãn / Mèo)
+                irisCore(diameter: irisDiameter)
+                    .scaleEffect(x: 1.0 - abs(cx) * 0.10, y: 1.0 - abs(cy) * 0.08)
+                    .offset(x: offsetX, y: offsetY)
+
+                // 3. Ánh sáng phản chiếu giác mạc (tạo chiều sâu cầu 3D không cần blur)
+                Ellipse()
+                    .fill(Color.white.opacity(0.86))
+                    .frame(width: irisDiameter * 0.22, height: irisDiameter * 0.13)
+                    .rotationEffect(.degrees(-25))
+                    .offset(x: offsetX * 0.55 - irisDiameter * 0.22, y: offsetY * 0.55 - irisDiameter * 0.22)
+
+                // 4. Bóng đổ tối gọn từ mí trên
+                LinearGradient(
+                    colors: [Color.black.opacity(0.60), Color.clear],
                     startPoint: .top,
                     endPoint: .center
                 )
-                .offset(y: CGFloat(topCover - 0.12) * h * 0.6)
+                .offset(y: CGFloat(topCover - 0.14) * h * 0.5)
 
-                EyeApertureShape()
-                    .stroke(Color.black.opacity(0.55), lineWidth: max(minSide * 0.09, 2.0))
-                    .blur(radius: max(minSide * 0.04, 0.8))
-
-                // 5. Mí trên động (chớp / lườm / giận / buồn ngủ)
-                UpperLidShape(cover: topCover, tilt: tilt)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.07, green: 0.07, blue: 0.09),
-                                Color(red: 0.14, green: 0.13, blue: 0.16)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-
-                UpperLidEdgeLine(cover: topCover, tilt: tilt)
-                    .stroke(Color.black, style: StrokeStyle(lineWidth: max(minSide * 0.065, 1.5), lineCap: .round))
-
-                // 6. Mí dưới động (cười tít / nháy mắt / nheo mắt)
-                LowerLidShape(cover: bottomCover, smileArc: smileArc)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.13, green: 0.12, blue: 0.15),
-                                Color(red: 0.05, green: 0.05, blue: 0.07)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-
-                if bottomCover > 0.18 || smileArc > 0.1 {
-                    LowerLidEdgeLine(cover: bottomCover, smileArc: smileArc)
-                        .stroke(Color.black.opacity(0.9), style: StrokeStyle(lineWidth: max(minSide * 0.045, 1.1), lineCap: .round))
-                }
-            }
-            .clipShape(EyeApertureShape())
-            .overlay(
-                EyeApertureShape()
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.18), Color.black.opacity(0.85)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: max(minSide * 0.04, 1.0)
-                    )
-            )
-            .shadow(color: irisStyle.midColor.opacity(0.32), radius: minSide * 0.12)
-            .animation(.spring(response: 0.28, dampingFraction: 0.76), value: gazeX)
-            .animation(.spring(response: 0.28, dampingFraction: 0.76), value: gazeY)
-            .animation(.easeInOut(duration: 0.13), value: blinkAmount)
-            .animation(.spring(response: 0.30, dampingFraction: 0.80), value: mood)
-        }
-        .aspectRatio(1.38, contentMode: .fit)
-    }
-
-    @ViewBuilder
-    private func scleraLayer(w: CGFloat, h: CGFloat) -> some View {
-        ZStack {
-            RadialGradient(
-                colors: [
-                    Color(red: 0.99, green: 0.99, blue: 0.98),
-                    Color(red: 0.91, green: 0.93, blue: 0.96),
-                    Color(red: 0.68, green: 0.72, blue: 0.80),
-                    Color(red: 0.36, green: 0.39, blue: 0.48)
-                ],
-                center: UnitPoint(x: 0.5 + gazeX * 0.08, y: 0.46 + gazeY * 0.08),
-                startRadius: min(w, h) * 0.08,
-                endRadius: max(w, h) * 0.62
-            )
-
-            // Ánh hồng nhạt ở 2 khóe mắt tăng độ thật
-            HStack {
-                Circle()
-                    .fill(Color(red: 0.88, green: 0.48, blue: 0.50).opacity(0.35))
-                    .frame(width: h * 0.45, height: h * 0.45)
-                    .blur(radius: h * 0.12)
-                    .offset(x: -h * 0.15)
-                Spacer()
-                Circle()
-                    .fill(Color(red: 0.88, green: 0.48, blue: 0.50).opacity(0.28))
-                    .frame(width: h * 0.42, height: h * 0.42)
-                    .blur(radius: h * 0.12)
-                    .offset(x: h * 0.15)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func irisAndPupilLayer(diameter: CGFloat) -> some View {
-        let pupilSize = diameter * 0.42 * mood.pupilScale
-
-        ZStack {
-            // Bóng viền ngoài mống mắt (limbal shadow)
-            Circle()
-                .fill(Color.black.opacity(0.45))
-                .frame(width: diameter * 1.07, height: diameter * 1.07)
-                .blur(radius: max(diameter * 0.04, 0.8))
-
-            // Thân mống mắt đa lớp 3D
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            irisStyle.innerGlow,
-                            irisStyle.midColor,
-                            irisStyle.outerColor,
-                            Color.black
-                        ],
-                        center: UnitPoint(x: 0.48, y: 0.58),
-                        startRadius: diameter * 0.10,
-                        endRadius: diameter * 0.52
-                    )
-                )
-                .frame(width: diameter, height: diameter)
-
-            // Họa tiết mống mắt
-            if irisStyle == .sharingan3D {
-                Circle()
-                    .stroke(Color.black.opacity(0.75), lineWidth: max(diameter * 0.035, 0.8))
-                    .frame(width: diameter * 0.58, height: diameter * 0.58)
-
-                ForEach(0..<3, id: \.self) { i in
-                    Circle()
-                        .fill(Color.black)
-                        .frame(width: diameter * 0.14, height: diameter * 0.14)
-                        .offset(y: -diameter * 0.29)
-                        .rotationEffect(.degrees(Double(i) * 120.0 + gazeX * 35.0))
-                }
-            } else {
-                // 24 tia vân mống mắt siêu mảnh
-                ForEach(0..<24, id: \.self) { i in
-                    Capsule()
-                        .fill(
-                            i % 2 == 0
-                                ? irisStyle.innerGlow.opacity(0.45)
-                                : Color.black.opacity(0.32)
-                        )
-                        .frame(width: max(diameter * 0.025, 0.6), height: diameter * 0.28)
-                        .offset(y: -diameter * 0.28)
-                        .rotationEffect(.degrees(Double(i) * 15.0))
-                }
-            }
-
-            // Viền sẫm ngoài cùng (limbal ring)
-            Circle()
-                .stroke(Color.black.opacity(0.82), lineWidth: max(diameter * 0.075, 1.3))
-                .frame(width: diameter, height: diameter)
-
-            // Ánh sáng cong phần dưới mống mắt (caustic light refraction)
-            Circle()
-                .trim(from: 0.12, to: 0.38)
-                .stroke(
-                    irisStyle.innerGlow.opacity(0.65),
-                    style: StrokeStyle(lineWidth: max(diameter * 0.08, 1.2), lineCap: .round)
-                )
-                .frame(width: diameter * 0.72, height: diameter * 0.72)
-                .blur(radius: max(diameter * 0.03, 0.5))
-
-            // Đồng tử (tròn hoặc khe dọc mắt mèo)
-            if irisStyle == .goldenCat {
-                Capsule()
+                // 5. Mí trên đen sắc nét kiểu nét mực Anime
+                AnimeUpperLid(cover: topCover, tilt: tilt)
                     .fill(Color.black)
-                    .frame(
-                        width: max(diameter * 0.16 * mood.pupilScale, diameter * 0.10),
-                        height: diameter * 0.68
-                    )
-            } else {
+
+                // 6. Mí dưới động (cười / nheo / nháy mắt)
+                AnimeLowerLid(cover: bottomCover, smile: smile)
+                    .fill(Color.black)
+            }
+            .clipShape(AnimeAlmondShape(isRightEye: isRightEye))
+            .overlay(
+                AnimeEyeOutline(isRightEye: isRightEye)
+                    .stroke(Color.black, style: StrokeStyle(lineWidth: max(minSide * 0.085, 1.8), lineCap: .round, lineJoin: .round))
+            )
+        }
+        .aspectRatio(1.52, contentMode: .fit)
+    }
+
+    @ViewBuilder
+    private func irisCore(diameter: CGFloat) -> some View {
+        ZStack {
+            switch eyeType {
+            case .sasukeSharingan:
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [Color.black, Color(red: 0.04, green: 0.04, blue: 0.08)],
+                            colors: [
+                                Color(red: 1.0, green: 0.22, blue: 0.24),
+                                Color(red: 0.88, green: 0.04, blue: 0.08),
+                                Color(red: 0.42, green: 0.0, blue: 0.02)
+                            ],
                             center: .center,
-                            startRadius: 0,
-                            endRadius: pupilSize * 0.5
+                            startRadius: diameter * 0.05,
+                            endRadius: diameter * 0.52
                         )
                     )
-                    .frame(width: pupilSize, height: pupilSize)
+                    .frame(width: diameter, height: diameter)
+
+                SasukeSharinganPattern()
+                    .stroke(Color.black, style: StrokeStyle(lineWidth: max(diameter * 0.055, 1.0), lineCap: .round))
+                    .frame(width: diameter, height: diameter)
+
+                SasukeSharinganFill()
+                    .fill(Color.black)
+                    .frame(width: diameter, height: diameter)
+
+                Circle()
+                    .stroke(Color(red: 1.0, green: 0.20, blue: 0.22), lineWidth: max(diameter * 0.035, 0.8))
+                    .frame(width: diameter * 0.18, height: diameter * 0.18)
+
+            case .rinnegan6Tomoe:
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color(red: 0.94, green: 0.72, blue: 1.0),
+                                Color(red: 0.80, green: 0.46, blue: 0.96),
+                                Color(red: 0.56, green: 0.28, blue: 0.78)
+                            ],
+                            center: .center,
+                            startRadius: diameter * 0.05,
+                            endRadius: diameter * 0.52
+                        )
+                    )
+                    .frame(width: diameter, height: diameter)
+
+                RinneganRingsPath()
+                    .stroke(Color.black, lineWidth: max(diameter * 0.038, 0.8))
+                    .frame(width: diameter, height: diameter)
+
+                RinneganTomoePath()
+                    .fill(Color.black)
+                    .frame(width: diameter, height: diameter)
+
+            case .gojoSixEyes:
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color.white,
+                                Color(red: 0.42, green: 0.92, blue: 1.0),
+                                Color(red: 0.08, green: 0.50, blue: 0.92),
+                                Color(red: 0.02, green: 0.14, blue: 0.36)
+                            ],
+                            center: .center,
+                            startRadius: diameter * 0.06,
+                            endRadius: diameter * 0.52
+                        )
+                    )
+                    .frame(width: diameter, height: diameter)
+
+                GojoIrisRays()
+                    .stroke(Color.white.opacity(0.62), lineWidth: max(diameter * 0.025, 0.6))
+                    .frame(width: diameter, height: diameter)
+
+                Circle()
+                    .stroke(Color.black.opacity(0.85), lineWidth: max(diameter * 0.065, 1.2))
+                    .frame(width: diameter, height: diameter)
+
+                Circle()
+                    .fill(Color(red: 0.02, green: 0.08, blue: 0.22))
+                    .frame(width: diameter * 0.26, height: diameter * 0.26)
+
+            case .goldenCat:
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color(red: 1.0, green: 0.94, blue: 0.48),
+                                Color(red: 0.96, green: 0.72, blue: 0.10),
+                                Color(red: 0.48, green: 0.28, blue: 0.02)
+                            ],
+                            center: .center,
+                            startRadius: diameter * 0.05,
+                            endRadius: diameter * 0.52
+                        )
+                    )
+                    .frame(width: diameter, height: diameter)
+
+                Circle()
+                    .stroke(Color.black, lineWidth: max(diameter * 0.07, 1.2))
+                    .frame(width: diameter, height: diameter)
+
+                Capsule()
+                    .fill(Color.black)
+                    .frame(width: diameter * 0.16, height: diameter * 0.68)
             }
         }
     }
-
-    @ViewBuilder
-    private func corneaHighlights(diameter: CGFloat) -> some View {
-        ZStack {
-            // Đốm sáng chính góc trên trái
-            Ellipse()
-                .fill(Color.white.opacity(0.92))
-                .frame(width: diameter * 0.25, height: diameter * 0.17)
-                .rotationEffect(.degrees(-28))
-                .offset(x: -diameter * 0.22, y: -diameter * 0.22)
-
-            // Đốm sáng phụ nhỏ góc dưới phải
-            Circle()
-                .fill(Color.white.opacity(0.65))
-                .frame(width: diameter * 0.09, height: diameter * 0.09)
-                .offset(x: diameter * 0.20, y: diameter * 0.18)
-        }
-    }
 }
 
-private struct EyeApertureShape: Shape {
+// MARK: - Các Shape hợp nhất (1 đường vẽ duy nhất -> 120fps)
+
+private struct AnimeAlmondShape: Shape {
+    let isRightEye: Bool
+
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let w = rect.width
         let h = rect.height
+
+        if !isRightEye {
+            // Mắt trái (phía trái màn hình): khóe trong bên phải thấp hơn, đuôi mắt bên trái vút lên sắc nét
+            path.move(to: CGPoint(x: 0, y: h * 0.34))
+            path.addCurve(
+                to: CGPoint(x: w, y: h * 0.62),
+                control1: CGPoint(x: w * 0.32, y: -h * 0.06),
+                control2: CGPoint(x: w * 0.78, y: h * 0.08)
+            )
+            path.addCurve(
+                to: CGPoint(x: 0, y: h * 0.34),
+                control1: CGPoint(x: w * 0.70, y: h * 1.08),
+                control2: CGPoint(x: w * 0.22, y: h * 1.02)
+            )
+        } else {
+            // Mắt phải (phía phải màn hình): đối xứng sắc nét
+            path.move(to: CGPoint(x: w, y: h * 0.34))
+            path.addCurve(
+                to: CGPoint(x: 0, y: h * 0.62),
+                control1: CGPoint(x: w * 0.68, y: -h * 0.06),
+                control2: CGPoint(x: w * 0.22, y: h * 0.08)
+            )
+            path.addCurve(
+                to: CGPoint(x: w, y: h * 0.34),
+                control1: CGPoint(x: w * 0.30, y: h * 1.08),
+                control2: CGPoint(x: w * 0.78, y: h * 1.02)
+            )
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct AnimeEyeOutline: Shape {
+    let isRightEye: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width
+        let h = rect.height
+        if !isRightEye {
+            path.move(to: CGPoint(x: -w * 0.03, y: h * 0.32))
+            path.addCurve(
+                to: CGPoint(x: w * 1.02, y: h * 0.62),
+                control1: CGPoint(x: w * 0.32, y: -h * 0.07),
+                control2: CGPoint(x: w * 0.78, y: h * 0.08)
+            )
+        } else {
+            path.move(to: CGPoint(x: w * 1.03, y: h * 0.32))
+            path.addCurve(
+                to: CGPoint(x: -w * 0.02, y: h * 0.62),
+                control1: CGPoint(x: w * 0.68, y: -h * 0.07),
+                control2: CGPoint(x: w * 0.22, y: h * 0.08)
+            )
+        }
+        return path
+    }
+}
+
+private struct SasukeSharinganPattern: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let cx = rect.midX
         let cy = rect.midY
+        let r = min(rect.width, rect.height) * 0.5
 
-        path.move(to: CGPoint(x: 0, y: cy))
-        path.addCurve(
-            to: CGPoint(x: w, y: cy),
-            control1: CGPoint(x: w * 0.24, y: -h * 0.14),
-            control2: CGPoint(x: w * 0.76, y: -h * 0.14)
-        )
-        path.addCurve(
-            to: CGPoint(x: 0, y: cy),
-            control1: CGPoint(x: w * 0.76, y: h * 1.14),
-            control2: CGPoint(x: w * 0.24, y: h * 1.14)
-        )
-        path.closeSubpath()
-        return path
+        // Viền ngoài đậm + vòng tròn giữa
+        p.addEllipse(in: CGRect(x: cx - r * 0.96, y: cy - r * 0.96, width: r * 1.92, height: r * 1.92))
+        p.addEllipse(in: CGRect(x: cx - r * 0.54, y: cy - r * 0.54, width: r * 1.08, height: r * 1.08))
+
+        // 3 tia nối sắc nét kiểu Sharingan Sasuke trong ảnh
+        for i in 0..<3 {
+            let angle = (Double(i) * 120.0 - 90.0) * .pi / 180.0
+            let x1 = cx + CGFloat(cos(angle)) * r * 0.22
+            let y1 = cy + CGFloat(sin(angle)) * r * 0.22
+            let x2 = cx + CGFloat(cos(angle)) * r * 0.92
+            let y2 = cy + CGFloat(sin(angle)) * r * 0.92
+            p.move(to: CGPoint(x: x1, y: y1))
+            p.addLine(to: CGPoint(x: x2, y: y2))
+        }
+        return p
     }
 }
 
-private struct UpperLidShape: Shape {
+private struct SasukeSharinganFill: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let cx = rect.midX
+        let cy = rect.midY
+        let r = min(rect.width, rect.height) * 0.5
+
+        // Đồng tử trung tâm
+        p.addEllipse(in: CGRect(x: cx - r * 0.24, y: cy - r * 0.24, width: r * 0.48, height: r * 0.48))
+
+        // 3 phẩy đen sắc nét bám trên vòng tròn giữa
+        for i in 0..<3 {
+            let angle = (Double(i) * 120.0 + 30.0) * .pi / 180.0
+            let tx = cx + CGFloat(cos(angle)) * r * 0.54
+            let ty = cy + CGFloat(sin(angle)) * r * 0.54
+            let tr = r * 0.14
+            p.addEllipse(in: CGRect(x: tx - tr, y: ty - tr, width: tr * 2, height: tr * 2))
+        }
+        return p
+    }
+}
+
+private struct RinneganRingsPath: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let cx = rect.midX
+        let cy = rect.midY
+        let r = min(rect.width, rect.height) * 0.5
+
+        // 6 vòng đồng tâm đen chuẩn Rinnegan Sasuke
+        for ratio in [0.96, 0.80, 0.64, 0.48, 0.32] {
+            let rad = r * CGFloat(ratio)
+            p.addEllipse(in: CGRect(x: cx - rad, y: cy - rad, width: rad * 2, height: rad * 2))
+        }
+        return p
+    }
+}
+
+private struct RinneganTomoePath: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let cx = rect.midX
+        let cy = rect.midY
+        let r = min(rect.width, rect.height) * 0.5
+
+        // Tâm đồng tử đen
+        p.addEllipse(in: CGRect(x: cx - r * 0.13, y: cy - r * 0.13, width: r * 0.26, height: r * 0.26))
+
+        // 6 phẩy đen nằm trên 2 vòng trong giống ảnh
+        for i in 0..<6 {
+            let angle = (Double(i) * 60.0 - 30.0) * .pi / 180.0
+            let ringRadius = (i % 2 == 0) ? r * 0.48 : r * 0.64
+            let tx = cx + CGFloat(cos(angle)) * ringRadius
+            let ty = cy + CGFloat(sin(angle)) * ringRadius
+            let tr = r * 0.085
+            p.addEllipse(in: CGRect(x: tx - tr, y: ty - tr, width: tr * 2, height: tr * 2))
+        }
+        return p
+    }
+}
+
+private struct GojoIrisRays: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let cx = rect.midX
+        let cy = rect.midY
+        let r = min(rect.width, rect.height) * 0.5
+        for i in 0..<12 {
+            let angle = Double(i) * 30.0 * .pi / 180.0
+            p.move(to: CGPoint(x: cx + CGFloat(cos(angle)) * r * 0.26, y: cy + CGFloat(sin(angle)) * r * 0.26))
+            p.addLine(to: CGPoint(x: cx + CGFloat(cos(angle)) * r * 0.88, y: cy + CGFloat(sin(angle)) * r * 0.88))
+        }
+        return p
+    }
+}
+
+private struct AnimeUpperLid: Shape {
     var cover: Double
     var tilt: Double
 
-    var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(cover, tilt) }
-        set {
-            cover = newValue.first
-            tilt = newValue.second
-        }
-    }
-
     func path(in rect: CGRect) -> Path {
-        var path = Path()
+        var p = Path()
         let w = rect.width
         let h = rect.height
-        let yLeft = h * CGFloat(min(max(cover - tilt, -0.1), 1.1))
-        let yRight = h * CGFloat(min(max(cover + tilt, -0.1), 1.1))
-        let yMid = (yLeft + yRight) / 2.0 - h * CGFloat(max(0.08 - cover * 0.08, 0.0))
+        let yL = h * CGFloat(min(max(cover - tilt, -0.1), 1.1))
+        let yR = h * CGFloat(min(max(cover + tilt, -0.1), 1.1))
+        let yMid = (yL + yR) / 2.0 - h * CGFloat(max(0.06 - cover * 0.06, 0.0))
 
-        path.move(to: CGPoint(x: -2, y: -2))
-        path.addLine(to: CGPoint(x: w + 2, y: -2))
-        path.addLine(to: CGPoint(x: w + 2, y: yRight))
-        path.addQuadCurve(
-            to: CGPoint(x: -2, y: yLeft),
-            control: CGPoint(x: w * 0.5, y: yMid)
-        )
-        path.closeSubpath()
-        return path
+        p.move(to: CGPoint(x: -2, y: -2))
+        p.addLine(to: CGPoint(x: w + 2, y: -2))
+        p.addLine(to: CGPoint(x: w + 2, y: yR))
+        p.addQuadCurve(to: CGPoint(x: -2, y: yL), control: CGPoint(x: w * 0.5, y: yMid))
+        p.closeSubpath()
+        return p
     }
 }
 
-private struct UpperLidEdgeLine: Shape {
+private struct AnimeLowerLid: Shape {
     var cover: Double
-    var tilt: Double
-
-    var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(cover, tilt) }
-        set {
-            cover = newValue.first
-            tilt = newValue.second
-        }
-    }
+    var smile: Double
 
     func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let w = rect.width
-        let h = rect.height
-        let yLeft = h * CGFloat(min(max(cover - tilt, -0.1), 1.1))
-        let yRight = h * CGFloat(min(max(cover + tilt, -0.1), 1.1))
-        let yMid = (yLeft + yRight) / 2.0 - h * CGFloat(max(0.08 - cover * 0.08, 0.0))
-
-        path.move(to: CGPoint(x: -2, y: yLeft))
-        path.addQuadCurve(
-            to: CGPoint(x: w + 2, y: yRight),
-            control: CGPoint(x: w * 0.5, y: yMid)
-        )
-        return path
-    }
-}
-
-private struct LowerLidShape: Shape {
-    var cover: Double
-    var smileArc: Double
-
-    var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(cover, smileArc) }
-        set {
-            cover = newValue.first
-            smileArc = newValue.second
-        }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
+        var p = Path()
         let w = rect.width
         let h = rect.height
         let yEdge = h * CGFloat(1.0 - min(max(cover, 0.0), 1.0))
-        let yControl = yEdge - h * CGFloat(smileArc)
+        let yCtrl = yEdge - h * CGFloat(smile)
 
-        path.move(to: CGPoint(x: -2, y: h + 2))
-        path.addLine(to: CGPoint(x: -2, y: yEdge))
-        path.addQuadCurve(
-            to: CGPoint(x: w + 2, y: yEdge),
-            control: CGPoint(x: w * 0.5, y: yControl)
-        )
-        path.addLine(to: CGPoint(x: w + 2, y: h + 2))
-        path.closeSubpath()
-        return path
-    }
-}
-
-private struct LowerLidEdgeLine: Shape {
-    var cover: Double
-    var smileArc: Double
-
-    var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(cover, smileArc) }
-        set {
-            cover = newValue.first
-            smileArc = newValue.second
-        }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let w = rect.width
-        let h = rect.height
-        let yEdge = h * CGFloat(1.0 - min(max(cover, 0.0), 1.0))
-        let yControl = yEdge - h * CGFloat(smileArc)
-
-        path.move(to: CGPoint(x: -2, y: yEdge))
-        path.addQuadCurve(
-            to: CGPoint(x: w + 2, y: yEdge),
-            control: CGPoint(x: w * 0.5, y: yControl)
-        )
-        return path
+        p.move(to: CGPoint(x: -2, y: h + 2))
+        p.addLine(to: CGPoint(x: -2, y: yEdge))
+        p.addQuadCurve(to: CGPoint(x: w + 2, y: yEdge), control: CGPoint(x: w * 0.5, y: yCtrl))
+        p.addLine(to: CGPoint(x: w + 2, y: h + 2))
+        p.closeSubpath()
+        return p
     }
 }
