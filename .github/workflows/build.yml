@@ -1,4 +1,4 @@
-name: Build PixelLock Pro IPA
+name: Build RIO Lock IPA
 
 on:
   push:
@@ -10,6 +10,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Ensure Resources directory
+        run: mkdir -p Resources
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -35,12 +38,10 @@ jobs:
           cp -r build/Build/Products/Release-iphoneos/PixelLockPro.app Payload/
           codesign --force --sign - --entitlements Widget/PixelLockWidget.entitlements Payload/PixelLockPro.app/PlugIns/PixelLockWidget.appex
           codesign --force --sign - --entitlements App/PixelLockPro.entitlements Payload/PixelLockPro.app
-          codesign -d --entitlements :- Payload/PixelLockPro.app || true
-          codesign -d --entitlements :- Payload/PixelLockPro.app/PlugIns/PixelLockWidget.appex || true
-          zip -r PixelLockPro.ipa Payload
+          zip -r RIOLock.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PixelLockPro-IPA
-          path: PixelLockPro.ipa
+          name: RIOLock-IPA
+          path: RIOLock.ipa
